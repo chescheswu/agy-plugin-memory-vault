@@ -1,0 +1,25 @@
+{
+  "chester-workflow-l0-inject": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/session_start.py",
+        "timeout": 10
+      }
+    ]
+  },
+  "chester-workflow-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "write_.*|edit_.*|.*replace_file.*|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/pre_tool_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

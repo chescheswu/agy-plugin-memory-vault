@@ -1,0 +1,27 @@
+{
+  "name": "chester-workflow",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Memory Vault: full-page Markdown editor, cross-agent search & timeline, visual Hooks manager, and vault MCP tools for Antigravity.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:ui": "node ui/build.mjs",
+    "verify": "node server/verify.mjs"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.0",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@lezer/highlight": "^1.2.0",
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "marked": "^15.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

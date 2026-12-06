@@ -13,6 +13,7 @@ import {
   renderMarkdownPreview,
 } from './editor.js';
 import { createHooksPanelController } from './hooks_panel.js';
+import { ICONS } from './icons.js';
 import { createInboxPanelController } from './inbox_panel.js';
 import { createTimelineController } from './timeline.js';
 
@@ -59,6 +60,8 @@ let expandedDirs = new Set<string>(['00-Core', '00-Agents', '01-Daily', '02-Revi
 let viewMode: 'source' | 'split' | 'preview' = 'split';
 let showOutline = true;
 let draftCount = 0;
+let sidebarWidth = 256;
+let outlineWidth = 205;
 
 let activeDoc: ActiveDoc | null = null;
 let editorHandle: MarkdownEditorHandle | null = null;
@@ -119,7 +122,7 @@ async function loadTree() {
 function updateTopCounters() {
   const badge = document.querySelector('#mv-draft-badge') as HTMLElement | null;
   if (badge) {
-    badge.textContent = `草稿 ${draftCount}`;
+    badge.textContent = `Drafts ${draftCount}`;
     badge.style.display = draftCount > 0 ? 'inline-block' : 'none';
   }
 }
@@ -253,7 +256,7 @@ function openSimpleModal(opts: {
       </div>
       <div class="mv-modal-body">${opts.bodyHtml}</div>
       <div class="mv-modal-foot">
-        <button class="mv-btn" id="md-cancel">取消</button>
+        <button class="mv-btn" id="md-cancel">Cancel</button>
         <button class="mv-btn ${opts.danger ? 'danger' : 'primary'}" id="md-ok">${esc(opts.confirmText)}</button>
       </div>
     </div>
@@ -286,42 +289,43 @@ function openDiffModal(diskText: string, localText: string) {
   openSimpleModal({
     title: '冲突行级对比（磁盘最新 vs 当前编辑）',
     bodyHtml: `<div class="mv-code-box">${esc(diffRows.join('\n') || '(无差异)')}</div>`,
-    confirmText: '关闭',
+    confirmText: 'Close',
     onConfirm: () => {},
   });
 }
 
-function renderTreeNodes(nodes: TreeNode[], depth = 0): string {
+function renderTreeNodes(nodes: TreeNode[]): string {
   return nodes
     .map((n) => {
-      const pad = 8 + depth * 12;
       if (n.kind === 'dir') {
         const isOpen = expandedDirs.has(n.relPath);
         return `
           <div>
-            <div class="mv-tree-row" data-dir="${esc(n.relPath)}" style="padding-left:${pad}px;">
-              <span>${isOpen ? '▾' : '▸'}</span>
-              <span class="mv-tree-name">📁 ${esc(n.name)}</span>
+            <div class="mv-tree-row" data-dir="${esc(n.relPath)}">
+              ${isOpen ? ICONS.chevronDown : ICONS.chevronRight}
+              ${isOpen ? ICONS.folderOpen : ICONS.folder}
+              <span class="mv-tree-name">${esc(n.name)}</span>
               ${n.defaultReadOnly ? '<span class="mv-pill ro">RO</span>' : ''}
               <span class="mv-tree-actions">
-                <button class="mv-icon-btn" title="新建文件" data-new-file="${esc(n.relPath)}">+📄</button>
-                <button class="mv-icon-btn" title="新建文件夹" data-new-dir="${esc(n.relPath)}">+📁</button>
+                <button class="mv-icon-btn" title="New File" data-new-file="${esc(n.relPath)}">${ICONS.filePlus}</button>
+                <button class="mv-icon-btn" title="New Folder" data-new-dir="${esc(n.relPath)}">${ICONS.folderPlus}</button>
               </span>
             </div>
-            ${isOpen && n.children ? renderTreeNodes(n.children, depth + 1) : ''}
+            ${isOpen && n.children ? `<div class="mv-tree-children">${renderTreeNodes(n.children)}</div>` : ''}
           </div>
         `;
       }
       const isActive = activeDoc?.relPath === n.relPath;
       return `
-        <div class="mv-tree-row ${isActive ? 'active' : ''}" data-file="${esc(n.relPath)}" style="padding-left:${pad + 10}px;">
-          <span class="mv-tree-name">📝 ${esc(n.name)}</span>
+        <div class="mv-tree-row ${isActive ? 'active' : ''}" data-file="${esc(n.relPath)}">
+          ${ICONS.fileText}
+          <span class="mv-tree-name">${esc(n.name)}</span>
           ${n.isL0 ? '<span class="mv-pill l0">L0</span>' : ''}
-          ${n.hasDraft ? '<span class="mv-pill draft">草稿</span>' : ''}
+          ${n.hasDraft ? '<span class="mv-pill draft">Draft</span>' : ''}
           ${n.defaultReadOnly ? '<span class="mv-pill ro">RO</span>' : ''}
           <span class="mv-tree-actions">
-            <button class="mv-icon-btn" title="重命名" data-ren="${esc(n.relPath)}">✎</button>
-            <button class="mv-icon-btn" title="移入废纸篓" data-trash="${esc(n.relPath)}" data-isl0="${n.isL0 ? '1' : '0'}">🗑</button>
+            <button class="mv-icon-btn" title="Rename" data-ren="${esc(n.relPath)}">${ICONS.edit}</button>
+            <button class="mv-icon-btn" title="Move to Trash" data-trash="${esc(n.relPath)}" data-isl0="${n.isL0 ? '1' : '0'}">${ICONS.trash}</button>
           </span>
         </div>
       `;
@@ -354,7 +358,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       openSimpleModal({
         title: `新建 Markdown 文件 (${parentRelDir || '/'})`,
         bodyHtml: `<input class="mv-input" id="nf-name" placeholder="例如：notes.md" style="width:100%;" />`,
-        confirmText: '创建',
+        confirmText: 'Create',
         onConfirm: async (m) => {
           const name = (m.querySelector('#nf-name') as HTMLInputElement).value.trim();
           if (!name) return;
@@ -377,7 +381,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       openSimpleModal({
         title: `新建文件夹 (${parentRelDir || '/'})`,
         bodyHtml: `<input class="mv-input" id="nd-name" placeholder="文件夹名称" style="width:100%;" />`,
-        confirmText: '创建',
+        confirmText: 'Create',
         onConfirm: async (m) => {
           const name = (m.querySelector('#nd-name') as HTMLInputElement).value.trim();
           if (!name) return;
@@ -401,7 +405,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       openSimpleModal({
         title: `重命名 ${relPath}`,
         bodyHtml: `<input class="mv-input" id="rn-name" value="${esc(curName)}" style="width:100%;" />`,
-        confirmText: '重命名',
+        confirmText: 'Rename',
         onConfirm: async (m) => {
           const newName = (m.querySelector('#rn-name') as HTMLInputElement).value.trim();
           if (!newName || newName === curName) return;
@@ -434,7 +438,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
           <div>确定将 <code>${esc(relPath)}</code> 移入系统废纸篓吗？</div>
           ${isL0 ? '<div class="mv-banner danger" style="margin-top:8px;">警告：此文件当前位于 SessionStart L0 注入清单中，删除后会导致 L0 注入提示缺失！</div>' : ''}
         `,
-        confirmText: '移入废纸篓',
+        confirmText: 'Move to Trash',
         danger: true,
         onConfirm: async () => {
           try {
@@ -521,6 +525,39 @@ function refreshLiveMetadataAndPreview() {
   }
 }
 
+function formatBreadcrumb(relPath: string): string {
+  const idx = relPath.lastIndexOf('/');
+  if (idx === -1) return `<span class="mv-bc-file">${esc(relPath)}</span>`;
+  return `<span class="mv-bc-dir">${esc(relPath.slice(0, idx + 1))}</span><span class="mv-bc-file">${esc(relPath.slice(idx + 1))}</span>`;
+}
+
+function attachResizer(handle: HTMLElement | null, target: HTMLElement | null, side: 'left' | 'right') {
+  if (!handle || !target) return;
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = target.getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      if (side === 'left') {
+        sidebarWidth = Math.max(180, Math.min(440, Math.round(startW + delta)));
+        target.style.width = `${sidebarWidth}px`;
+      } else {
+        outlineWidth = Math.max(160, Math.min(340, Math.round(startW - delta)));
+        target.style.width = `${outlineWidth}px`;
+      }
+    };
+    const onUp = () => {
+      handle.classList.remove('dragging');
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+}
+
 function renderVaultArea() {
   if (editorHandle) {
     editorHandle.destroy();
@@ -532,37 +569,38 @@ function renderVaultArea() {
 
   vaultContainer.innerHTML = `
     <div class="mv-vault-layout">
-      <aside class="mv-sidebar">
+      <aside class="mv-sidebar" id="mv-sidebar" style="width:${sidebarWidth}px;">
         <div class="mv-sidebar-head">
-          <strong style="font-size:12px;">主库目录</strong>
-          <div style="display:flex;gap:4px;align-items:center;">
-            <label style="font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;">
+          <strong style="font-size:12px;">Files</strong>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <label style="font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--fg-2);">
               <input type="checkbox" id="mv-show-tools" ${includeTools ? 'checked' : ''} />_tools
             </label>
-            <button class="mv-btn sm" id="mv-root-new" title="根目录新建文件">+📄</button>
+            <button class="mv-btn sm" id="mv-root-new" title="New File in Root">${ICONS.filePlus}</button>
           </div>
         </div>
         <div class="mv-tree-scroll" id="mv-tree-scroll"></div>
       </aside>
+      <div class="mv-resizer" id="mv-resizer-left"></div>
 
       <section class="mv-editor-col">
         ${
           !activeDoc
-            ? '<div class="mv-empty">从左侧目录树选择一篇 Markdown 文档开始编辑，或切换到「检索与日报 / Hooks 管理」。</div>'
+            ? '<div class="mv-empty">Select a Markdown file from the left tree to edit, or switch tabs above.</div>'
             : `
           <div class="mv-editor-toolbar">
-            <span class="mv-breadcrumb" title="${esc(activeDoc.relPath)}">${esc(activeDoc.relPath)}</span>
-            ${isL0 ? '<span class="mv-pill l0">L0 注入中</span>' : ''}
-            ${activeDoc.dirty ? '<span class="mv-pill draft">未保存</span>' : '<span class="mv-pill ok">已同步</span>'}
+            <span class="mv-breadcrumb" title="${esc(activeDoc.relPath)}">${formatBreadcrumb(activeDoc.relPath)}</span>
+            ${isL0 ? '<span class="mv-pill l0">L0</span>' : ''}
+            ${activeDoc.dirty ? '<span class="mv-pill draft">Unsaved</span>' : '<span class="mv-pill ok">Synced</span>'}
             <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
               <div class="mv-tabs">
-                <button class="mv-tab ${viewMode === 'source' ? 'active' : ''}" data-mode="source">源码</button>
-                <button class="mv-tab ${viewMode === 'split' ? 'active' : ''}" data-mode="split">分栏</button>
-                <button class="mv-tab ${viewMode === 'preview' ? 'active' : ''}" data-mode="preview">预览</button>
+                <button class="mv-tab ${viewMode === 'source' ? 'active' : ''}" data-mode="source">Source</button>
+                <button class="mv-tab ${viewMode === 'split' ? 'active' : ''}" data-mode="split">Split</button>
+                <button class="mv-tab ${viewMode === 'preview' ? 'active' : ''}" data-mode="preview">Preview</button>
               </div>
-              <button class="mv-btn sm" id="mv-toggle-outline">${showOutline ? '隐藏大纲' : '显示大纲'}</button>
-              ${activeDoc.dirty ? '<button class="mv-btn sm" id="mv-discard-draft">丢弃草稿</button>' : ''}
-              <button class="mv-btn sm primary" id="mv-save-btn" ${readOnly ? 'disabled' : ''}>保存 (Cmd+S)</button>
+              <button class="mv-btn sm" id="mv-toggle-outline">${showOutline ? 'Hide Outline' : 'Show Outline'}</button>
+              ${activeDoc.dirty ? '<button class="mv-btn sm" id="mv-discard-draft">Discard Draft</button>' : ''}
+              <button class="mv-btn sm primary" id="mv-save-btn" ${readOnly ? 'disabled' : ''}>Save (Cmd+S)</button>
             </div>
           </div>
 
@@ -573,7 +611,7 @@ function renderVaultArea() {
               <span>${esc(activeDoc.notice)}</span>
               ${
                 activeDoc.defaultReadOnly
-                  ? `<button class="mv-btn sm" id="mv-unlock-btn">${activeDoc.unlocked ? '重新锁定只读' : '临时解锁本次编辑'}</button>`
+                  ? `<button class="mv-btn sm" id="mv-unlock-btn">${activeDoc.unlocked ? `${ICONS.lock} Lock Read-Only` : `${ICONS.unlock} Unlock Edit`}</button>`
                   : ''
               }
             </div>
@@ -585,8 +623,8 @@ function renderVaultArea() {
             activeDoc.draftNotice
               ? `
             <div class="mv-banner info">
-              <span>已自动恢复上次未保存草稿（${esc(activeDoc.draftNotice.updatedAt)}），当前尚未写入主库。</span>
-              <button class="mv-btn sm" id="mv-draft-drop">恢复磁盘原版</button>
+              <span>Restored unsaved draft (${esc(activeDoc.draftNotice.updatedAt)}), not yet saved to Vault.</span>
+              <button class="mv-btn sm" id="mv-draft-drop">Restore Disk</button>
             </div>
           `
               : ''
@@ -596,11 +634,11 @@ function renderVaultArea() {
             activeDoc.conflict
               ? `
             <div class="mv-banner danger">
-              <span>保存冲突：磁盘文件已被其他写入者修改（SHA 不符）。</span>
+              <span>Save conflict: file on disk changed externally (SHA mismatch).</span>
               <div style="display:flex;gap:6px;">
-                <button class="mv-btn sm" id="mv-cf-diff">行级对比</button>
-                <button class="mv-btn sm" id="mv-cf-reload">重载磁盘版</button>
-                <button class="mv-btn sm danger" id="mv-cf-force">备份旧版并覆盖保存</button>
+                <button class="mv-btn sm" id="mv-cf-diff">Diff</button>
+                <button class="mv-btn sm" id="mv-cf-reload">Reload Disk</button>
+                <button class="mv-btn sm danger" id="mv-cf-force">Force Overwrite</button>
               </div>
             </div>
           `
@@ -615,7 +653,7 @@ function renderVaultArea() {
           </div>
 
           <div class="mv-statusbar">
-            <span>区域：${esc(activeDoc.zone)} · SHA ${esc(activeDoc.sha256.slice(0, 10))}</span>
+            <span>Zone: ${esc(activeDoc.zone)} · SHA ${esc(activeDoc.sha256.slice(0, 10))}</span>
             <span id="mv-doc-stats"></span>
           </div>
         `
@@ -625,8 +663,9 @@ function renderVaultArea() {
       ${
         activeDoc && showOutline
           ? `
-        <aside class="mv-outline">
-          <div class="mv-sidebar-head"><strong style="font-size:12px;">文档大纲</strong></div>
+        <div class="mv-resizer" id="mv-resizer-right"></div>
+        <aside class="mv-outline" id="mv-outline" style="width:${outlineWidth}px;">
+          <div class="mv-sidebar-head"><strong style="font-size:12px;">Outline</strong></div>
           <div class="mv-outline-list" id="mv-outline-list"></div>
         </aside>
       `
@@ -635,6 +674,8 @@ function renderVaultArea() {
     </div>
   `;
 
+  attachResizer(vaultContainer.querySelector('#mv-resizer-left'), vaultContainer.querySelector('#mv-sidebar'), 'left');
+  attachResizer(vaultContainer.querySelector('#mv-resizer-right'), vaultContainer.querySelector('#mv-outline'), 'right');
   renderTreeOnly();
 
   vaultContainer.querySelector('#mv-show-tools')?.addEventListener('change', (e) => {
@@ -643,9 +684,9 @@ function renderVaultArea() {
   });
   vaultContainer.querySelector('#mv-root-new')?.addEventListener('click', () => {
     openSimpleModal({
-      title: '在主库根目录新建 Markdown',
-      bodyHtml: `<input class="mv-input" id="rn-root-f" placeholder="文件名.md" style="width:100%;" />`,
-      confirmText: '创建',
+      title: 'New Markdown File in Root',
+      bodyHtml: `<input class="mv-input" id="rn-root-f" placeholder="filename.md" style="width:100%;" />`,
+      confirmText: 'Create',
       onConfirm: async (m) => {
         const name = (m.querySelector('#rn-root-f') as HTMLInputElement).value.trim();
         if (!name) return;
@@ -731,17 +772,19 @@ function mountShell() {
     <div class="mv-shell">
       <header class="mv-topbar">
         <div class="mv-brand">
-          <span>📚 Memory Vault</span>
-          <span class="mv-pill draft" id="mv-draft-badge" style="display:none;">草稿 0</span>
+          ${ICONS.vault}
+          <span>Memory Vault</span>
+          <span class="mv-pill draft" id="mv-draft-badge" style="display:none;">Drafts 0</span>
         </div>
         <div class="mv-tabs">
-          <button class="mv-tab active" data-main-tab="vault">Vault 编排</button>
-          <button class="mv-tab" data-main-tab="inbox">审阅与升格 <span class="mv-pill draft" id="mv-inbox-badge" style="display:none;margin-left:3px;">0</span></button>
-          <button class="mv-tab" data-main-tab="timeline">检索与日报</button>
-          <button class="mv-tab" data-main-tab="hooks">Hooks 管理</button>
+          <button class="mv-tab active" data-main-tab="vault">Vault</button>
+          <button class="mv-tab" data-main-tab="inbox">Inbox <span class="mv-pill draft" id="mv-inbox-badge" style="display:none;margin-left:3px;">0</span></button>
+          <button class="mv-tab" data-main-tab="timeline">Timeline</button>
+          <button class="mv-tab" data-main-tab="hooks">Hooks</button>
         </div>
         <div class="mv-top-search">
-          <input class="mv-input" id="mv-quick-search" placeholder="全库检索 (Cmd+K)..." style="width:220px;" />
+          <button class="mv-btn sm" id="mv-manual-refresh" title="Refresh">${ICONS.refresh}</button>
+          <input class="mv-input" id="mv-quick-search" placeholder="Search vault (Cmd+K)..." style="width:220px;" />
         </div>
       </header>
       <main class="mv-main">
@@ -797,6 +840,10 @@ function mountShell() {
     }
   });
 
+  document.getElementById('mv-manual-refresh')?.addEventListener('click', () => {
+    void pollSyncState(true);
+  });
+
   window.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -835,6 +882,115 @@ app.onhostcontextchanged = (ctx) => {
   applyThemeContext(ctx);
 };
 
+let lastSync = { vaultRev: 0, hooksRev: 0, inboxRev: 0 };
+let syncInFlight = false;
+
+async function reloadActiveDocInPlace(showNoticeToast = true) {
+  if (!activeDoc) return;
+  try {
+    const data = await callServerTool('ui_read_file', { relPath: activeDoc.relPath });
+    const diskContent = String(data.content || '');
+    activeDoc.content = diskContent;
+    activeDoc.diskContent = diskContent;
+    activeDoc.sha256 = String(data.sha256);
+    activeDoc.dirty = false;
+    activeDoc.draftNotice = null;
+    activeDoc.conflict = null;
+    renderVaultArea();
+    if (showNoticeToast) showToast(`文件已外部更新，已自动刷新：${activeDoc.relPath}`);
+  } catch {
+    // ignore transient read error
+  }
+}
+
+async function pollSyncState(manual = false) {
+  if (syncInFlight) return;
+  if (!manual && document.visibilityState !== 'visible') return;
+  syncInFlight = true;
+  try {
+    const res = await callServerTool('ui_get_sync_state', {
+      activeFileRelPath: activeDoc?.relPath || '',
+    });
+    const nextVault = Number(res.vaultRev || 0);
+    const nextHooks = Number(res.hooksRev || 0);
+    const nextInbox = Number(res.inboxRev || 0);
+
+    if (lastSync.vaultRev === 0 && !manual) {
+      lastSync = { vaultRev: nextVault, hooksRev: nextHooks, inboxRev: nextInbox };
+      return;
+    }
+
+    const vaultChanged = manual || nextVault !== lastSync.vaultRev;
+    const hooksChanged = manual || nextHooks !== lastSync.hooksRev;
+    const inboxChanged = manual || nextInbox !== lastSync.inboxRev;
+    lastSync = { vaultRev: nextVault, hooksRev: nextHooks, inboxRev: nextInbox };
+
+    if (vaultChanged || hooksChanged) {
+      void loadTree();
+    }
+
+    if (vaultChanged) {
+      if (activeTab === 'timeline') timelineCtrl.refresh();
+      if (activeDoc) {
+        if (!res.activeFileExists) {
+          activeDoc.notice = '当前文件已被外部移动或删除。';
+          renderVaultArea();
+        } else if (res.activeFileSha256 && res.activeFileSha256 !== activeDoc.sha256) {
+          if (!activeDoc.dirty) {
+            await reloadActiveDocInPlace(!manual);
+          } else {
+            try {
+              const latest = await callServerTool('ui_read_file', { relPath: activeDoc.relPath });
+              activeDoc.conflict = {
+                diskContent: String(latest.content || ''),
+                diskSha256: String(latest.sha256 || ''),
+                message: '文件已被外部修改',
+              };
+              renderVaultArea();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
+    }
+
+    if (hooksChanged && activeTab === 'hooks') {
+      if (!hooksCtrl.isDirty() || manual) {
+        hooksCtrl.refresh();
+      } else {
+        showToast('Hooks 配置已外部变更（当前有未保存修改，点击 ↻ 刷新）');
+      }
+    }
+
+    if (inboxChanged) {
+      inboxCtrl.refresh();
+    }
+
+    if (manual) {
+      showToast('已同步最新主库与配置');
+    }
+  } catch {
+    // ignore transient poll error
+  } finally {
+    syncInFlight = false;
+  }
+}
+
+function findInitialFile(nodes: TreeNode[]): string {
+  for (const n of nodes) {
+    if (n.kind === 'file' && n.relPath === 'README.md') return n.relPath;
+  }
+  for (const n of nodes) {
+    if (n.kind === 'file') return n.relPath;
+    if (n.kind === 'dir' && n.children) {
+      const hit = findInitialFile(n.children);
+      if (hit) return hit;
+    }
+  }
+  return '';
+}
+
 async function bootstrap() {
   mountShell();
   await app.connect();
@@ -842,8 +998,16 @@ async function bootstrap() {
 
   await loadTree();
   renderVaultArea();
-  void openFile('README.md');
+  const initial = findInitialFile(treeData);
+  if (initial) void openFile(initial);
   void inboxCtrl.refresh();
+  void pollSyncState(false);
+
+  window.setInterval(() => void pollSyncState(false), 2000);
+  window.addEventListener('focus', () => void pollSyncState(false));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void pollSyncState(false);
+  });
 }
 
 void bootstrap();

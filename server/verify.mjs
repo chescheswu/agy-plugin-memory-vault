@@ -42,20 +42,20 @@ async function checkPythonHooksFailSafe(tempDataDir) {
   const parsed = JSON.parse(res.out);
   assert.equal(parsed.decision, 'deny', 'Corrupt config must still deny rm -rf');
 
-  // 2. session_start.py --dry-run with corrupt config -> must fall back to default 4 L0 files
+  // 2. session_start.py --dry-run with corrupt config -> must fall back to default 3 L0 files
   const ssPath = join(PLUGIN_ROOT, 'scripts', 'session_start.py');
   const ssOut = await execFileAsync(PYTHON_BIN, [ssPath, '--dry-run'], {
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PLUGIN_DATA: tempDataDir },
   });
   const ssJson = JSON.parse(ssOut.stdout);
   assert.equal(ssJson.enabled, true);
-  assert.ok(ssJson.files.length === 4, 'Default L0 fallback must have 4 files');
+  assert.ok(ssJson.files.length === 3, 'Default L0 fallback must have 3 files');
   console.log('[PASS] Python hooks corrupt-config fail-safe verified');
 }
 
 class McpStdioClient {
   constructor(dataDir) {
-    this.proc = spawn('/usr/local/bin/node', [join(PLUGIN_ROOT, 'server', 'index.mjs'), `--data-dir=${dataDir}`], {
+    this.proc = spawn(process.execPath, [join(PLUGIN_ROOT, 'server', 'index.mjs'), `--data-dir=${dataDir}`], {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.nextId = 1;
@@ -138,8 +138,22 @@ async function run() {
     // UI tools
     const treeRes = await client.request('tools/call', { name: 'ui_list_tree', arguments: { includeTools: false } });
     assert.ok(Array.isArray(treeRes.structuredContent.tree), 'ui_list_tree must return array');
+    const hasDotEntry = (nodes) => nodes.some((n) => n.name.startsWith('.') || (Array.isArray(n.children) && hasDotEntry(n.children)));
+    assert.equal(hasDotEntry(treeRes.structuredContent.tree), false, 'Hidden dot-entries must not appear in tree');
 
-    const readmeRes = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: 'README.md' } });
+    const findFirstWritableFile = (nodes) => {
+      for (const n of nodes) {
+        if (n.kind === 'file' && !n.defaultReadOnly) return n.relPath;
+        if (n.kind === 'dir' && Array.isArray(n.children)) {
+          const hit = findFirstWritableFile(n.children);
+          if (hit) return hit;
+        }
+      }
+      return '00-Core/protocol.md';
+    };
+    const sampleFile = findFirstWritableFile(treeRes.structuredContent.tree);
+
+    const readmeRes = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: sampleFile } });
     assert.ok(readmeRes.structuredContent.sha256.length === 64, 'ui_read_file must return sha256');
 
     const uiSearchRes = await client.request('tools/call', { name: 'ui_search', arguments: { query: 'Workflow', scope: 'all', limit: 5 } });
@@ -149,7 +163,7 @@ async function run() {
     assert.ok(Array.isArray(tlRes.structuredContent.items), 'ui_daily_timeline must return items');
 
     const hooksState = await client.request('tools/call', { name: 'ui_get_hooks_state', arguments: {} });
-    assert.equal(hooksState.structuredContent.config.sessionStart.files.length, 4);
+    assert.equal(hooksState.structuredContent.config.sessionStart.files.length, 3);
 
     const ssPreview = await client.request('tools/call', { name: 'ui_preview_session_start', arguments: {} });
     assert.ok(ssPreview.structuredContent.totalChars > 100);
@@ -168,7 +182,7 @@ async function run() {
         enabled: true,
         matchMode: 'prefix',
         workspacePattern: '/tmp/demo-project',
-        files: ['00-Core/video-workflow-env.md', '00-Core/persona.md'], // persona.md is duplicate of base
+        files: ['00-Core/notes.md', '00-Core/agent.md'], // agent.md is duplicate of base
       },
       {
         id: 'r-regex',
@@ -185,7 +199,7 @@ async function run() {
     });
     assert.equal(condHit.structuredContent.conditionalResults[0].matched, true);
     assert.equal(condHit.structuredContent.conditionalResults[1].matched, false); // regex ends with $ on /sub
-    const dupEntry = condHit.structuredContent.files.find((f) => f.source === 'rule:Demo Prefix' && f.path === '00-Core/persona.md');
+    const dupEntry = condHit.structuredContent.files.find((f) => f.source === 'rule:Demo Prefix' && f.path === '00-Core/agent.md');
     assert.equal(dupEntry?.deduplicated, true, 'Base L0 file must be deduplicated when matched in conditional rule');
 
     // Proposals & Audit Inbox tests (zero real vault mutation)
@@ -218,7 +232,7 @@ async function run() {
 
     const badPatchProp = await client.request('tools/call', {
       name: 'vault_propose',
-      arguments: { file: 'README.md', mode: 'patch', title: 'Bad Patch', rationale: 'Missing find', find: 'NON_EXISTENT_SNIPPET_XYZ', replace: 'abc' },
+      arguments: { file: sampleFile, mode: 'patch', title: 'Bad Patch', rationale: 'Missing find', find: 'NON_EXISTENT_SNIPPET_XYZ', replace: 'abc' },
     });
     assert.equal(badPatchProp.isError, true, 'vault_propose must reject non-matching patch snippet');
 
@@ -245,17 +259,39 @@ async function run() {
 
     const conflictSave = await client.request('tools/call', {
       name: 'ui_save_file',
-      arguments: { relPath: 'README.md', content: '# temporary', expectSha256: '0'.repeat(64) },
+      arguments: { relPath: sampleFile, content: '# temporary', expectSha256: '0'.repeat(64) },
     });
     assert.equal(conflictSave.structuredContent.conflict, true, 'Wrong SHA must trigger conflict without writing');
 
     // Draft lifecycle
-    await client.request('tools/call', { name: 'ui_save_draft', arguments: { relPath: 'README.md', content: '# draft', baseSha256: 'abc' } });
-    const withDraft = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: 'README.md' } });
+    await client.request('tools/call', { name: 'ui_save_draft', arguments: { relPath: sampleFile, content: '# draft', baseSha256: 'abc' } });
+    const withDraft = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: sampleFile } });
     assert.equal(withDraft.structuredContent.draft.content, '# draft');
-    await client.request('tools/call', { name: 'ui_discard_draft', arguments: { relPath: 'README.md' } });
-    const noDraft = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: 'README.md' } });
+    await client.request('tools/call', { name: 'ui_discard_draft', arguments: { relPath: sampleFile } });
+    const noDraft = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: sampleFile } });
     assert.equal(noDraft.structuredContent.draft, null);
+
+    // Sync state & auto-refresh revision tracking
+    const sync0 = await client.request('tools/call', { name: 'ui_get_sync_state', arguments: { activeFileRelPath: sampleFile } });
+    assert.ok(sync0.structuredContent.vaultRev >= 1);
+    assert.ok(sync0.structuredContent.hooksRev >= 1);
+    assert.ok(sync0.structuredContent.inboxRev >= 1);
+    assert.equal(sync0.structuredContent.activeFileExists, true);
+    assert.equal(sync0.structuredContent.activeFileSha256, readmeRes.structuredContent.sha256);
+
+    await client.request('tools/call', {
+      name: 'vault_propose',
+      arguments: { file: sampleFile, mode: 'append', title: 'Sync Test', rationale: 'Test inboxRev', content: '- sync\n' },
+    });
+    const sync1 = await client.request('tools/call', { name: 'ui_get_sync_state', arguments: {} });
+    assert.ok(sync1.structuredContent.inboxRev > sync0.structuredContent.inboxRev, 'inboxRev must bump after vault_propose');
+
+    await client.request('tools/call', {
+      name: 'ui_save_hooks_config',
+      arguments: { config: hooksState.structuredContent.config },
+    });
+    const sync2 = await client.request('tools/call', { name: 'ui_get_sync_state', arguments: {} });
+    assert.ok(sync2.structuredContent.hooksRev > sync1.structuredContent.hooksRev, 'hooksRev must bump after ui_save_hooks_config');
 
     console.log('[PASS] All MCP stdio integration & security boundary tests passed!');
   } finally {

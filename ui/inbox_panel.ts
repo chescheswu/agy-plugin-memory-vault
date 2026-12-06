@@ -62,7 +62,7 @@ function esc(s: string): string {
 
 const RULE_TARGETS = [
   '00-Core/protocol.md',
-  '00-Core/persona.md',
+  '00-Core/agent.md',
   '00-Core/user.md',
   '00-Agents/agy/adapter.md',
   '00-Agents/workbuddy/adapter.md',
@@ -125,8 +125,8 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
           </label>
         </div>
         <div class="mv-modal-foot">
-          <button class="mv-btn" id="rj-cancel">取消</button>
-          <button class="mv-btn danger" id="rj-ok">确认拒绝</button>
+          <button class="mv-btn" id="rj-cancel">Cancel</button>
+          <button class="mv-btn danger" id="rj-ok">Confirm Reject</button>
         </div>
       </div>
     `;
@@ -194,8 +194,8 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
           </label>
         </div>
         <div class="mv-modal-foot">
-          <button class="mv-btn" id="pm-cancel">取消</button>
-          <button class="mv-btn primary" id="pm-ok">创建提案</button>
+          <button class="mv-btn" id="pm-cancel">Cancel</button>
+          <button class="mv-btn primary" id="pm-ok">Create Proposal</button>
         </div>
       </div>
     `;
@@ -273,8 +273,8 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
           </label>
         </div>
         <div class="mv-modal-foot">
-          <button class="mv-btn" id="dp-cancel">取消</button>
-          <button class="mv-btn ${state === 'closed' ? 'danger' : 'warn'}" id="dp-ok">确认${state === 'closed' ? '关闭' : '延期'}</button>
+          <button class="mv-btn" id="dp-cancel">Cancel</button>
+          <button class="mv-btn ${state === 'closed' ? 'danger' : 'warn'}" id="dp-ok">${state === 'closed' ? 'Confirm Close' : 'Confirm Defer'}</button>
         </div>
       </div>
     `;
@@ -311,7 +311,7 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
               <option value="rejected" ${propStatus === 'rejected' ? 'selected' : ''}>已拒绝</option>
               <option value="all" ${propStatus === 'all' ? 'selected' : ''}>全部</option>
             </select>
-            <button class="mv-btn sm" id="in-prop-refresh">刷新</button>
+            <button class="mv-btn sm" id="in-prop-refresh">Refresh</button>
           </div>
         </div>
         <div class="mv-list">
@@ -343,14 +343,14 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
                 }
                 ${p.rejectReason ? `<div style="font-size:12px;color:var(--fg-danger);margin-bottom:6px;">拒绝原因：${esc(p.rejectReason)}</div>` : ''}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="mv-btn sm" data-prop-open="${idx}">打开目标文件</button>
+                  <button class="mv-btn sm" data-prop-open="${idx}">Open File</button>
                   ${
                     p.status === 'pending'
                       ? `
-                    <button class="mv-btn sm primary" data-prop-approve="${idx}" ${!p.applicable ? 'disabled' : ''}>批准并落盘</button>
-                    <button class="mv-btn sm danger" data-prop-reject="${idx}">拒绝</button>
+                    <button class="mv-btn sm primary" data-prop-approve="${idx}" ${!p.applicable ? 'disabled' : ''}>Approve & Apply</button>
+                    <button class="mv-btn sm danger" data-prop-reject="${idx}">Reject</button>
                   `
-                      : `<button class="mv-btn sm" data-prop-del="${idx}">删除记录</button>`
+                      : `<button class="mv-btn sm" data-prop-del="${idx}">Delete</button>`
                   }
                 </div>
               </div>
@@ -382,7 +382,7 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
               <option value="closed" ${ledgerFilter === 'closed' ? 'selected' : ''}>已关闭</option>
               <option value="all" ${ledgerFilter === 'all' ? 'selected' : ''}>全部 (${ledgerRows.length})</option>
             </select>
-            <button class="mv-btn sm" id="in-ld-refresh">刷新</button>
+            <button class="mv-btn sm" id="in-ld-refresh">Refresh</button>
           </div>
         </div>
         <div class="mv-list">
@@ -416,9 +416,9 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
                     : ''
                 }
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="mv-btn sm primary" data-ld-promote="${idx}">升格为提案</button>
-                  <button class="mv-btn sm warn" data-ld-defer="${idx}">延期 (deferred)</button>
-                  <button class="mv-btn sm danger" data-ld-close="${idx}">关闭 (closed)</button>
+                  <button class="mv-btn sm primary" data-ld-promote="${idx}">Promote</button>
+                  <button class="mv-btn sm warn" data-ld-defer="${idx}">Defer</button>
+                  <button class="mv-btn sm danger" data-ld-close="${idx}">Close</button>
                 </div>
               </div>
             `
@@ -434,20 +434,20 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
     return `
       <div class="mv-card">
         <div class="mv-card-head">
-          <strong>近期摩擦证据 (audit.py evidence)</strong>
+          <strong>Recent Friction Evidence (audit.py evidence)</strong>
           <div class="mv-filters">
             <select class="mv-select" id="in-ev-days">
-              <option value="7" ${evDays === 7 ? 'selected' : ''}>近 7 天</option>
-              <option value="14" ${evDays === 14 ? 'selected' : ''}>近 14 天</option>
-              <option value="30" ${evDays === 30 ? 'selected' : ''}>近 30 天</option>
+              <option value="7" ${evDays === 7 ? 'selected' : ''}>Last 7d</option>
+              <option value="14" ${evDays === 14 ? 'selected' : ''}>Last 14d</option>
+              <option value="30" ${evDays === 30 ? 'selected' : ''}>Last 30d</option>
             </select>
-            <button class="mv-btn sm" id="in-ev-refresh">刷新</button>
+            <button class="mv-btn sm" id="in-ev-refresh">Refresh</button>
           </div>
         </div>
         <div class="mv-list">
           ${
             evidenceItems.length === 0
-              ? '<div class="mv-empty">该窗口内未检测到摩擦证据</div>'
+              ? '<div class="mv-empty">No friction evidence found in this window</div>'
               : evidenceItems
                   .map(
                     (ev, idx) => `
@@ -456,7 +456,7 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
                   <span class="mv-pill">${esc(ev.date)}</span>
                   <span class="mv-pill">${esc(ev.week)}</span>
                   ${ev.markers.map((m) => `<span class="mv-pill warn">${esc(m)}</span>`).join('')}
-                  <button class="mv-btn sm" style="margin-left:auto;" data-ev-find="${idx}">在检索中定位</button>
+                  <button class="mv-btn sm" style="margin-left:auto;" data-ev-find="${idx}">Locate in Search</button>
                 </div>
                 <div style="font-weight:600;margin-bottom:3px;">${esc(ev.section)}</div>
                 <div style="color:var(--fg-2);font-size:12px;">${esc(ev.excerpt)}</div>
@@ -472,14 +472,14 @@ export function createInboxPanelController(container: HTMLElement, cb: InboxCall
 
   function render() {
     container.innerHTML = `
-      <div class="mv-scroll-page">
+      <div class="mv-scroll-page"><div class="mv-page-inner">
         <div class="mv-subtabs">
-          <button class="mv-btn ${subTab === 'proposals' ? 'primary' : ''}" data-in-sub="proposals">Agent 提案 (${pendingCount})</button>
-          <button class="mv-btn ${subTab === 'ledger' ? 'primary' : ''}" data-in-sub="ledger">候选账本 (${readyCount} ready)</button>
-          <button class="mv-btn ${subTab === 'evidence' ? 'primary' : ''}" data-in-sub="evidence">摩擦证据 (${evidenceItems.length})</button>
+          <button class="mv-btn ${subTab === 'proposals' ? 'primary' : ''}" data-in-sub="proposals">Proposals (${pendingCount})</button>
+          <button class="mv-btn ${subTab === 'ledger' ? 'primary' : ''}" data-in-sub="ledger">Ledger (${readyCount} ready)</button>
+          <button class="mv-btn ${subTab === 'evidence' ? 'primary' : ''}" data-in-sub="evidence">Evidence (${evidenceItems.length})</button>
         </div>
         ${subTab === 'proposals' ? renderProposalsTab() : subTab === 'ledger' ? renderLedgerTab() : renderEvidenceTab()}
-      </div>
+      </div></div>
     `;
 
     container.querySelectorAll('[data-in-sub]').forEach((btn) => {

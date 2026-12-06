@@ -19,7 +19,7 @@ A full-page **Markdown vault workspace** for **Google Antigravity (AGY)**, built
 
 ```
 <VAULT_ROOT>/
-├── 00-Core/          # persona / user / protocol rules
+├── 00-Core/          # agent / user / protocol rules
 ├── 00-Agents/<agent>/adapter.md
 ├── 01-Daily/<agent>/<YYYY-MM>/<YYYY-MM-DD>.md
 ├── 02-Reviews/

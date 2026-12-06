@@ -13,7 +13,8 @@ import {
 import { HooksService } from './hooks_service.mjs';
 import { ProposalsService } from './proposals_service.mjs';
 import { getDailyTimeline, quickLogDaily, searchVault } from './search_timeline.mjs';
-import { VaultService } from './vault_service.mjs';
+import { VAULT_ROOT, VaultService } from './vault_service.mjs';
+import { WatchService } from './watch_service.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = resolve(__dirname, '..');
@@ -46,6 +47,7 @@ process.env.PLUGIN_ROOT = PLUGIN_ROOT;
 const vaultService = new VaultService(dataDir);
 const hooksService = new HooksService(PLUGIN_ROOT, dataDir);
 const proposalsService = new ProposalsService(dataDir);
+const watchService = new WatchService({ vaultRoot: VAULT_ROOT, pluginRoot: PLUGIN_ROOT, dataDir });
 
 const TOOLS = [
   // ---- Model-visible UI Entrypoint ----
@@ -504,6 +506,14 @@ const TOOLS = [
       description: 'App-only: restore hooks.json from backup.',
       inputSchema: { type: 'object', properties: {} },
     },
+    {
+      name: 'ui_get_sync_state',
+      description: 'App-only: get monotonic revision counters for vault, hooks, and inbox plus active file sha256.',
+      inputSchema: {
+        type: 'object',
+        properties: { activeFileRelPath: { type: 'string' } },
+      },
+    },
   ].map((t) => ({
     ...t,
     title: t.name,
@@ -593,15 +603,32 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === 'vault_propose') {
       const prop = proposalsService.createProposal(args);
+      watchService.bump('inbox');
       return okJson(prop, `OK proposed ${prop.id} -> ${prop.relPath} (${prop.mode})`);
     }
-    if (name === 'vault_log') return legacyResult(await vaultService.agentVaultLog(args));
+    if (name === 'vault_log') {
+      const res = await vaultService.agentVaultLog(args);
+      if (res.rc === 0) { watchService.bump('vault'); watchService.bump('inbox'); }
+      return legacyResult(res);
+    }
     if (name === 'vault_search') return legacyResult(await vaultService.agentVaultSearch(args));
     if (name === 'vault_read') return legacyResult(await vaultService.agentVaultRead(args));
     if (name === 'vault_status') return legacyResult(await vaultService.agentVaultStatus());
-    if (name === 'vault_append') return legacyResult(await vaultService.agentVaultAppend(args));
-    if (name === 'vault_patch') return legacyResult(await vaultService.agentVaultPatch(args));
-    if (name === 'vault_replace') return legacyResult(await vaultService.agentVaultReplace(args));
+    if (name === 'vault_append') {
+      const res = await vaultService.agentVaultAppend(args);
+      if (res.rc === 0) watchService.bump('vault');
+      return legacyResult(res);
+    }
+    if (name === 'vault_patch') {
+      const res = await vaultService.agentVaultPatch(args);
+      if (res.rc === 0) watchService.bump('vault');
+      return legacyResult(res);
+    }
+    if (name === 'vault_replace') {
+      const res = await vaultService.agentVaultReplace(args);
+      if (res.rc === 0) watchService.bump('vault');
+      return legacyResult(res);
+    }
 
     // ---- App-only tools ----
     if (name === 'ui_list_tree') {
@@ -615,18 +642,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === 'ui_save_file') {
       const data = await vaultService.saveFileForUi(args);
+      if (data.ok) watchService.bump('vault');
       return okJson(data, data.message || (data.ok ? 'Saved' : 'Failed'));
     }
     if (name === 'ui_create_entry') {
       const data = await vaultService.createEntry(args);
+      watchService.bump('vault');
       return okJson(data, `Created ${data.relPath}`);
     }
     if (name === 'ui_rename_entry') {
       const data = vaultService.renameEntry(args);
+      watchService.bump('vault');
       return okJson(data, `Renamed to ${data.newRelPath}`);
     }
     if (name === 'ui_trash_entry') {
       const data = await vaultService.trashEntry(args);
+      watchService.bump('vault');
       return okJson(data, `Moved ${data.trashed} to Trash`);
     }
     if (name === 'ui_resolve_wikilink') {
@@ -651,7 +682,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(hooksService.getHooksState());
     }
     if (name === 'ui_save_hooks_config') {
-      return okJson(await hooksService.saveHooksConfig(args.config), 'Hooks config saved');
+      const res = await hooksService.saveHooksConfig(args.config);
+      watchService.bump('hooks');
+      watchService.bump('vault');
+      return okJson(res, 'Hooks config saved');
     }
     if (name === 'ui_preview_session_start') {
       return okJson(
@@ -665,22 +699,33 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(proposalsService.listProposals(args));
     }
     if (name === 'ui_create_proposal') {
-      return okJson(proposalsService.createProposal(args), 'Proposal created');
+      const res = proposalsService.createProposal(args);
+      watchService.bump('inbox');
+      return okJson(res, 'Proposal created');
     }
     if (name === 'ui_approve_proposal') {
-      return okJson(await proposalsService.approveProposal(args), 'Proposal approved');
+      const res = await proposalsService.approveProposal(args);
+      watchService.bump('inbox');
+      watchService.bump('vault');
+      return okJson(res, 'Proposal approved');
     }
     if (name === 'ui_reject_proposal') {
-      return okJson(proposalsService.rejectProposal(args), 'Proposal rejected');
+      const res = proposalsService.rejectProposal(args);
+      watchService.bump('inbox');
+      return okJson(res, 'Proposal rejected');
     }
     if (name === 'ui_delete_proposal') {
-      return okJson(proposalsService.deleteProposal(args), 'Proposal deleted');
+      const res = proposalsService.deleteProposal(args);
+      watchService.bump('inbox');
+      return okJson(res, 'Proposal deleted');
     }
     if (name === 'ui_get_audit_inbox') {
       return okJson(await proposalsService.getAuditInbox(args));
     }
     if (name === 'ui_dispose_candidate') {
-      return okJson(await proposalsService.disposeCandidate(args), 'Candidate disposed');
+      const res = await proposalsService.disposeCandidate(args);
+      watchService.bump('inbox');
+      return okJson(res, 'Candidate disposed');
     }
     if (name === 'ui_test_pre_tool_guard') {
       return okJson(await hooksService.testPreToolGuard(args));
@@ -692,10 +737,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(hooksService.clearGuardAudit());
     }
     if (name === 'ui_save_hooks_json') {
-      return okJson(await hooksService.saveHooksJson(args.rawText), 'hooks.json saved');
+      const res = await hooksService.saveHooksJson(args.rawText);
+      watchService.bump('hooks');
+      return okJson(res, 'hooks.json saved');
     }
     if (name === 'ui_restore_hooks_json') {
-      return okJson(hooksService.restoreHooksJson(), 'hooks.json restored');
+      const res = hooksService.restoreHooksJson();
+      watchService.bump('hooks');
+      return okJson(res, 'hooks.json restored');
+    }
+    if (name === 'ui_get_sync_state') {
+      return okJson(watchService.getSyncState({ activeFileRelPath: args.activeFileRelPath || '' }));
     }
 
     return {

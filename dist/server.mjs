@@ -7252,7 +7252,7 @@ var require_dist = __commonJS({
 });
 
 // server/index.mjs
-import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync6 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname2, join as join5, resolve as resolve2 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17100,6 +17100,9 @@ var PYTHON_BIN = process.env.PYTHON_BIN || (existsSync("/usr/bin/python3") ? "/u
 var TRASH_BIN = "/usr/bin/trash";
 var FORBIDDEN_TOP = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", ".DS_Store", "__pycache__"]);
 var INVALID_NAME_RE = /[\\/\0\r\n]|^\.\.?$/;
+function isHiddenOrForbidden(name) {
+  return !name || name.startsWith(".") || FORBIDDEN_TOP.has(name);
+}
 function sha256Text(text) {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
@@ -17142,7 +17145,7 @@ function classifyPath(relPath) {
   const norm = (relPath || "").replace(/^\/+|\/+$/g, "");
   const parts = norm ? norm.split("/") : [];
   const top = parts[0] || "";
-  const isForbidden = parts.some((p) => FORBIDDEN_TOP.has(p));
+  const isForbidden = parts.some((p) => isHiddenOrForbidden(p));
   let zone = "root";
   if (top === "99-Legacy") zone = "legacy";
   else if (top === "_tools") zone = "tools";
@@ -17277,7 +17280,7 @@ var VaultService = class {
       const dirs = [];
       const files = [];
       for (const ent of entries) {
-        if (FORBIDDEN_TOP.has(ent.name)) continue;
+        if (isHiddenOrForbidden(ent.name)) continue;
         if (!relDir && ent.name === "_tools" && !includeTools) continue;
         const childRel = relDir ? `${relDir}/${ent.name}` : ent.name;
         const childAbs = join(absDir, ent.name);
@@ -17504,7 +17507,7 @@ var VaultService = class {
     const allFiles = [];
     const walk = (absDir, relDir) => {
       for (const ent of readdirSync(absDir, { withFileTypes: true })) {
-        if (FORBIDDEN_TOP.has(ent.name) || ent.name === "_tools") continue;
+        if (isHiddenOrForbidden(ent.name) || ent.name === "_tools") continue;
         const r = relDir ? `${relDir}/${ent.name}` : ent.name;
         const a = join(absDir, ent.name);
         if (ent.isDirectory()) walk(a, r);
@@ -17632,8 +17635,7 @@ var VaultService = class {
 // server/hooks_service.mjs
 var execFileAsync2 = promisify2(execFile2);
 var DEFAULT_L0_PATHS = [
-  "00-Core/persona.md",
-  "00-Core/user.md",
+  "00-Core/agent.md",
   "00-Core/protocol.md",
   "00-Agents/agy/adapter.md"
 ];
@@ -17641,7 +17643,7 @@ var DEFAULT_TOKEN_BUDGET = 3e3;
 var DEFAULT_MCP_NOTE = [
   "## AGY MCP Vault \u5165\u53E3",
   "- \u8BFB\u5199\u4E0E\u68C0\u7D22\u4E3B\u5E93\u4F18\u5148\u8C03\u7528 `chester-workflow-vault` MCP \u5DE5\u5177\uFF1A`vault_log`\uFF08\u56FA\u5B9A\u5199\u5165 `01-Daily/agy/`\uFF09\u3001`vault_search`\u3001`vault_read`\u3001`vault_status`\u3001`vault_propose`\uFF08\u5411 Memory Vault \u5BA1\u9605\u961F\u5217\u63D0\u4EA4 `00-Core/` / `00-Agents/` \u89C4\u5219\u53D8\u66F4\u63D0\u6848\uFF09\u3001`vault_append`\u3001`vault_patch`\u3001`vault_replace`\uFF08\u5747\u5728\u5E95\u5C42\u8D70 `_tools/vault_io.py` / `_tools/vault_search.py` \u5E76\u4FDD\u7559 `flock`\uFF09\u3002",
-  "- \u4E0D\u8981\u81EA\u52A8\u8BFB\u53D6 `01-Daily/`\u3001`99-Legacy/` \u6216 `skills-index.md`\uFF0C\u4EC5\u5728\u4EFB\u52A1\u660E\u786E\u9700\u8981\u65F6\u6309\u9700\u8BFB\u53D6\u6216\u68C0\u7D22\u3002"
+  "- \u4E0D\u8981\u81EA\u52A8\u8BFB\u53D6 `01-Daily/`\u3001`99-Legacy/` \u6216 `skills-index.md`\uFF1B`00-Core/user.md` \u4EC5\u5728\u6D89\u53CA\u4E2A\u4EBA\u80CC\u666F\u6216\u504F\u597D\u65F6\u6309\u9700\u8BFB\u53D6\u3002"
 ].join("\n");
 var VALID_HOOK_EVENTS = /* @__PURE__ */ new Set([
   "SessionStart",
@@ -18520,7 +18522,7 @@ function collectMarkdownFiles(scope) {
   const walk = (absDir, relDir, defaultAgent, defaultScope) => {
     if (!existsSync4(absDir)) return;
     for (const ent of readdirSync3(absDir, { withFileTypes: true })) {
-      if (IGNORE_DIRS.has(ent.name)) continue;
+      if (ent.name.startsWith(".") || IGNORE_DIRS.has(ent.name)) continue;
       const r = relDir ? `${relDir}/${ent.name}` : ent.name;
       const a = join4(absDir, ent.name);
       if (ent.isDirectory()) {
@@ -18725,6 +18727,134 @@ async function quickLogDaily({ agent = "agy", project = "general", title, body, 
   }
 }
 
+// server/watch_service.mjs
+import { createHash as createHash3 } from "node:crypto";
+import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync5, statSync as statSync5, watch } from "node:fs";
+var IGNORE_SEGMENTS = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", ".DS_Store", "__pycache__"]);
+function isIgnoredRel(relPath) {
+  if (!relPath) return false;
+  const parts = String(relPath).replace(/\\/g, "/").split("/");
+  return parts.some((p) => p.startsWith(".") || IGNORE_SEGMENTS.has(p));
+}
+var WatchService = class {
+  constructor({ vaultRoot, pluginRoot, dataDir: dataDir2 }) {
+    this.vaultRoot = vaultRoot;
+    this.pluginRoot = pluginRoot;
+    this.dataDir = dataDir2;
+    this.vaultRev = 1;
+    this.hooksRev = 1;
+    this.inboxRev = 1;
+    this.updatedAtMs = Date.now();
+    this._watchers = [];
+    this._timers = /* @__PURE__ */ new Map();
+    try {
+      mkdirSync4(this.dataDir, { recursive: true });
+    } catch {
+    }
+    this._initWatchers();
+  }
+  _debounceBump(key, fn, delayMs = 120) {
+    const prev = this._timers.get(key);
+    if (prev) clearTimeout(prev);
+    const t = setTimeout(() => {
+      this._timers.delete(key);
+      fn();
+    }, delayMs);
+    if (typeof t.unref === "function") t.unref();
+    this._timers.set(key, t);
+  }
+  _attachWatcher(targetPath, options, onEvent) {
+    try {
+      const w = watch(targetPath, options, (eventType, filename) => {
+        onEvent(eventType, filename ? String(filename) : "");
+      });
+      w.on("error", () => {
+      });
+      if (typeof w.unref === "function") w.unref();
+      this._watchers.push(w);
+    } catch {
+    }
+  }
+  _initWatchers() {
+    this._attachWatcher(this.vaultRoot, { recursive: true }, (_evt, filename) => {
+      const norm = filename.replace(/\\/g, "/");
+      if (isIgnoredRel(norm)) return;
+      this._debounceBump(`vault:${norm.startsWith("_tools/state/ledger.json") || norm.startsWith("01-Daily/") ? "vi" : "v"}`, () => {
+        this.bump("vault");
+        if (norm.includes("ledger.json") || norm.startsWith("01-Daily/")) {
+          this.bump("inbox");
+        }
+      });
+    });
+    this._attachWatcher(this.dataDir, { recursive: true }, (_evt, filename) => {
+      const norm = filename.replace(/\\/g, "/");
+      if (norm.endsWith(".tmp")) return;
+      this._debounceBump(`data:${norm}`, () => {
+        if (norm.includes("hooks_config.json") || norm.includes("guard_audit.jsonl") || norm.includes("hooks.json.bak")) {
+          this.bump("hooks");
+          if (norm.includes("hooks_config.json")) this.bump("vault");
+        } else if (norm.includes("proposals")) {
+          this.bump("inbox");
+        } else if (norm.includes("drafts")) {
+          this.bump("vault");
+        }
+      });
+    });
+    this._attachWatcher(this.pluginRoot, { recursive: false }, (_evt, filename) => {
+      if (filename === "hooks.json") {
+        this._debounceBump("plugin:hooks.json", () => {
+          this.bump("hooks");
+        });
+      }
+    });
+  }
+  bump(kind) {
+    if (kind === "vault") this.vaultRev += 1;
+    else if (kind === "hooks") this.hooksRev += 1;
+    else if (kind === "inbox") this.inboxRev += 1;
+    this.updatedAtMs = Date.now();
+  }
+  getSyncState({ activeFileRelPath = "" } = {}) {
+    let activeFileExists = false;
+    let activeFileSha256 = "";
+    const rel = String(activeFileRelPath || "").trim();
+    if (rel) {
+      try {
+        const { absPath } = resolveVaultPath(rel);
+        if (existsSync5(absPath) && statSync5(absPath).isFile()) {
+          activeFileExists = true;
+          activeFileSha256 = createHash3("sha256").update(readFileSync5(absPath)).digest("hex");
+        }
+      } catch {
+        activeFileExists = false;
+        activeFileSha256 = "";
+      }
+    }
+    return {
+      vaultRev: this.vaultRev,
+      hooksRev: this.hooksRev,
+      inboxRev: this.inboxRev,
+      updatedAtMs: this.updatedAtMs,
+      activeFileRelPath: rel,
+      activeFileExists,
+      activeFileSha256
+    };
+  }
+  close() {
+    for (const t of this._timers.values()) {
+      clearTimeout(t);
+    }
+    this._timers.clear();
+    for (const w of this._watchers) {
+      try {
+        w.close();
+      } catch {
+      }
+    }
+    this._watchers = [];
+  }
+};
+
 // server/index.mjs
 var __dirname = dirname2(fileURLToPath(import.meta.url));
 var PLUGIN_ROOT = resolve2(__dirname, "..");
@@ -18744,7 +18874,7 @@ function parseDataDirArg() {
 }
 function resolveAppHtmlPath() {
   const override = process.env.MEMORY_VAULT_APP_HTML;
-  if (override && existsSync5(override)) return override;
+  if (override && existsSync6(override)) return override;
   return join5(PLUGIN_ROOT, "dist", "app.html");
 }
 var dataDir = parseDataDirArg();
@@ -18753,6 +18883,7 @@ process.env.PLUGIN_ROOT = PLUGIN_ROOT;
 var vaultService = new VaultService(dataDir);
 var hooksService = new HooksService(PLUGIN_ROOT, dataDir);
 var proposalsService = new ProposalsService(dataDir);
+var watchService = new WatchService({ vaultRoot: VAULT_ROOT, pluginRoot: PLUGIN_ROOT, dataDir });
 var TOOLS = [
   // ---- Model-visible UI Entrypoint ----
   {
@@ -19199,6 +19330,14 @@ var TOOLS = [
       name: "ui_restore_hooks_json",
       description: "App-only: restore hooks.json from backup.",
       inputSchema: { type: "object", properties: {} }
+    },
+    {
+      name: "ui_get_sync_state",
+      description: "App-only: get monotonic revision counters for vault, hooks, and inbox plus active file sha256.",
+      inputSchema: {
+        type: "object",
+        properties: { activeFileRelPath: { type: "string" } }
+      }
     }
   ].map((t) => ({
     ...t,
@@ -19239,7 +19378,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     throw new Error(`Unknown resource: ${request.params.uri}`);
   }
   const htmlPath = resolveAppHtmlPath();
-  if (!existsSync5(htmlPath)) {
+  if (!existsSync6(htmlPath)) {
     throw new Error(`UI bundle missing at ${htmlPath}. Run npm run build:ui first.`);
   }
   return {
@@ -19247,7 +19386,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
       {
         uri: APP_URI,
         mimeType: APP_MIME,
-        text: readFileSync5(htmlPath, "utf8"),
+        text: readFileSync6(htmlPath, "utf8"),
         _meta: { ui: { prefersBorder: false } }
       }
     ]
@@ -19280,15 +19419,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === "vault_propose") {
       const prop = proposalsService.createProposal(args);
+      watchService.bump("inbox");
       return okJson(prop, `OK proposed ${prop.id} -> ${prop.relPath} (${prop.mode})`);
     }
-    if (name === "vault_log") return legacyResult(await vaultService.agentVaultLog(args));
+    if (name === "vault_log") {
+      const res = await vaultService.agentVaultLog(args);
+      if (res.rc === 0) {
+        watchService.bump("vault");
+        watchService.bump("inbox");
+      }
+      return legacyResult(res);
+    }
     if (name === "vault_search") return legacyResult(await vaultService.agentVaultSearch(args));
     if (name === "vault_read") return legacyResult(await vaultService.agentVaultRead(args));
     if (name === "vault_status") return legacyResult(await vaultService.agentVaultStatus());
-    if (name === "vault_append") return legacyResult(await vaultService.agentVaultAppend(args));
-    if (name === "vault_patch") return legacyResult(await vaultService.agentVaultPatch(args));
-    if (name === "vault_replace") return legacyResult(await vaultService.agentVaultReplace(args));
+    if (name === "vault_append") {
+      const res = await vaultService.agentVaultAppend(args);
+      if (res.rc === 0) watchService.bump("vault");
+      return legacyResult(res);
+    }
+    if (name === "vault_patch") {
+      const res = await vaultService.agentVaultPatch(args);
+      if (res.rc === 0) watchService.bump("vault");
+      return legacyResult(res);
+    }
+    if (name === "vault_replace") {
+      const res = await vaultService.agentVaultReplace(args);
+      if (res.rc === 0) watchService.bump("vault");
+      return legacyResult(res);
+    }
     if (name === "ui_list_tree") {
       const l0Paths = hooksService.getL0FilePaths();
       const tree = vaultService.listTree({ includeTools: Boolean(args.includeTools), l0Paths });
@@ -19300,18 +19459,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === "ui_save_file") {
       const data = await vaultService.saveFileForUi(args);
+      if (data.ok) watchService.bump("vault");
       return okJson(data, data.message || (data.ok ? "Saved" : "Failed"));
     }
     if (name === "ui_create_entry") {
       const data = await vaultService.createEntry(args);
+      watchService.bump("vault");
       return okJson(data, `Created ${data.relPath}`);
     }
     if (name === "ui_rename_entry") {
       const data = vaultService.renameEntry(args);
+      watchService.bump("vault");
       return okJson(data, `Renamed to ${data.newRelPath}`);
     }
     if (name === "ui_trash_entry") {
       const data = await vaultService.trashEntry(args);
+      watchService.bump("vault");
       return okJson(data, `Moved ${data.trashed} to Trash`);
     }
     if (name === "ui_resolve_wikilink") {
@@ -19336,7 +19499,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(hooksService.getHooksState());
     }
     if (name === "ui_save_hooks_config") {
-      return okJson(await hooksService.saveHooksConfig(args.config), "Hooks config saved");
+      const res = await hooksService.saveHooksConfig(args.config);
+      watchService.bump("hooks");
+      watchService.bump("vault");
+      return okJson(res, "Hooks config saved");
     }
     if (name === "ui_preview_session_start") {
       return okJson(
@@ -19350,22 +19516,33 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(proposalsService.listProposals(args));
     }
     if (name === "ui_create_proposal") {
-      return okJson(proposalsService.createProposal(args), "Proposal created");
+      const res = proposalsService.createProposal(args);
+      watchService.bump("inbox");
+      return okJson(res, "Proposal created");
     }
     if (name === "ui_approve_proposal") {
-      return okJson(await proposalsService.approveProposal(args), "Proposal approved");
+      const res = await proposalsService.approveProposal(args);
+      watchService.bump("inbox");
+      watchService.bump("vault");
+      return okJson(res, "Proposal approved");
     }
     if (name === "ui_reject_proposal") {
-      return okJson(proposalsService.rejectProposal(args), "Proposal rejected");
+      const res = proposalsService.rejectProposal(args);
+      watchService.bump("inbox");
+      return okJson(res, "Proposal rejected");
     }
     if (name === "ui_delete_proposal") {
-      return okJson(proposalsService.deleteProposal(args), "Proposal deleted");
+      const res = proposalsService.deleteProposal(args);
+      watchService.bump("inbox");
+      return okJson(res, "Proposal deleted");
     }
     if (name === "ui_get_audit_inbox") {
       return okJson(await proposalsService.getAuditInbox(args));
     }
     if (name === "ui_dispose_candidate") {
-      return okJson(await proposalsService.disposeCandidate(args), "Candidate disposed");
+      const res = await proposalsService.disposeCandidate(args);
+      watchService.bump("inbox");
+      return okJson(res, "Candidate disposed");
     }
     if (name === "ui_test_pre_tool_guard") {
       return okJson(await hooksService.testPreToolGuard(args));
@@ -19377,10 +19554,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return okJson(hooksService.clearGuardAudit());
     }
     if (name === "ui_save_hooks_json") {
-      return okJson(await hooksService.saveHooksJson(args.rawText), "hooks.json saved");
+      const res = await hooksService.saveHooksJson(args.rawText);
+      watchService.bump("hooks");
+      return okJson(res, "hooks.json saved");
     }
     if (name === "ui_restore_hooks_json") {
-      return okJson(hooksService.restoreHooksJson(), "hooks.json restored");
+      const res = hooksService.restoreHooksJson();
+      watchService.bump("hooks");
+      return okJson(res, "hooks.json restored");
+    }
+    if (name === "ui_get_sync_state") {
+      return okJson(watchService.getSyncState({ activeFileRelPath: args.activeFileRelPath || "" }));
     }
     return {
       content: [{ type: "text", text: `Unknown tool: ${name}` }],

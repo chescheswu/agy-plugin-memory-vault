@@ -54,6 +54,10 @@ export const TRASH_BIN = '/usr/bin/trash';
 const FORBIDDEN_TOP = new Set(['.git', '.locks', '.obsidian', '.workbuddy', '.DS_Store', '__pycache__']);
 const INVALID_NAME_RE = /[\\/\0\r\n]|^\.\.?$/;
 
+function isHiddenOrForbidden(name) {
+  return !name || name.startsWith('.') || FORBIDDEN_TOP.has(name);
+}
+
 function sha256Text(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
@@ -101,7 +105,7 @@ export function classifyPath(relPath) {
   const norm = (relPath || '').replace(/^\/+|\/+$/g, '');
   const parts = norm ? norm.split('/') : [];
   const top = parts[0] || '';
-  const isForbidden = parts.some((p) => FORBIDDEN_TOP.has(p));
+  const isForbidden = parts.some((p) => isHiddenOrForbidden(p));
 
   let zone = 'root';
   if (top === '99-Legacy') zone = 'legacy';
@@ -256,7 +260,7 @@ export class VaultService {
       const files = [];
 
       for (const ent of entries) {
-        if (FORBIDDEN_TOP.has(ent.name)) continue;
+        if (isHiddenOrForbidden(ent.name)) continue;
         if (!relDir && ent.name === '_tools' && !includeTools) continue;
 
         const childRel = relDir ? `${relDir}/${ent.name}` : ent.name;
@@ -510,7 +514,7 @@ export class VaultService {
     const allFiles = [];
     const walk = (absDir, relDir) => {
       for (const ent of readdirSync(absDir, { withFileTypes: true })) {
-        if (FORBIDDEN_TOP.has(ent.name) || ent.name === '_tools') continue;
+        if (isHiddenOrForbidden(ent.name) || ent.name === '_tools') continue;
         const r = relDir ? `${relDir}/${ent.name}` : ent.name;
         const a = join(absDir, ent.name);
         if (ent.isDirectory()) walk(a, r);

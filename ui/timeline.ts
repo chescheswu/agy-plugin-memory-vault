@@ -129,8 +129,8 @@ export function createTimelineController(container: HTMLElement, cb: TimelineCal
           <div id="ql-preview" class="mv-code-box" style="display:none;"></div>
         </div>
         <div class="mv-modal-foot">
-          <button class="mv-btn" id="ql-dryrun">预检 (dry-run)</button>
-          <button class="mv-btn primary" id="ql-submit">写入日报</button>
+          <button class="mv-btn" id="ql-dryrun">Dry Run</button>
+          <button class="mv-btn primary" id="ql-submit">Write Log</button>
         </div>
       </div>
     `;
@@ -172,39 +172,39 @@ export function createTimelineController(container: HTMLElement, cb: TimelineCal
 
   function render() {
     container.innerHTML = `
-      <div class="mv-scroll-page">
+      <div class="mv-scroll-page"><div class="mv-page-inner">
         <div class="mv-card">
           <div class="mv-card-head">
-            <strong>全库检索</strong>
-            <span class="mv-pill">命中 ${searchTotal}${searchTruncated ? ' (已截断前 80 条)' : ''}</span>
+            <strong>Vault Search</strong>
+            <span class="mv-pill">${searchTotal} hits${searchTruncated ? ' (top 80 shown)' : ''}</span>
           </div>
           <div class="mv-filters">
-            <input class="mv-input" id="mv-s-query" value="${esc(searchQuery)}" placeholder="空格分隔多关键词 AND 搜索..." style="min-width:240px;flex:1;" />
+            <input class="mv-input" id="mv-s-query" value="${esc(searchQuery)}" placeholder="Space-separated AND keywords..." style="min-width:240px;flex:1;" />
             <select class="mv-select" id="mv-s-scope">
-              <option value="all" ${searchScope === 'all' ? 'selected' : ''}>范围：全库</option>
-              <option value="daily" ${searchScope === 'daily' ? 'selected' : ''}>仅日报</option>
-              <option value="core_reviews" ${searchScope === 'core_reviews' ? 'selected' : ''}>Core & Reviews</option>
+              <option value="all" ${searchScope === 'all' ? 'selected' : ''}>Scope: All</option>
+              <option value="daily" ${searchScope === 'daily' ? 'selected' : ''}>Daily Logs</option>
+              <option value="core_reviews" ${searchScope === 'core_reviews' ? 'selected' : ''}>Core & Agents</option>
               <option value="legacy" ${searchScope === 'legacy' ? 'selected' : ''}>99-Legacy</option>
             </select>
             <select class="mv-select" id="mv-s-agent">
-              <option value="all" ${searchAgent === 'all' ? 'selected' : ''}>Agent：全部</option>
+              <option value="all" ${searchAgent === 'all' ? 'selected' : ''}>Agent: All</option>
               <option value="agy" ${searchAgent === 'agy' ? 'selected' : ''}>agy</option>
               <option value="workbuddy" ${searchAgent === 'workbuddy' ? 'selected' : ''}>workbuddy</option>
               <option value="codebuddy" ${searchAgent === 'codebuddy' ? 'selected' : ''}>codebuddy</option>
               <option value="legacy" ${searchAgent === 'legacy' ? 'selected' : ''}>legacy</option>
             </select>
             <select class="mv-select" id="mv-s-days">
-              <option value="0" ${searchDays === 0 ? 'selected' : ''}>时间：全部</option>
-              <option value="7" ${searchDays === 7 ? 'selected' : ''}>近 7 天</option>
-              <option value="30" ${searchDays === 30 ? 'selected' : ''}>近 30 天</option>
-              <option value="90" ${searchDays === 90 ? 'selected' : ''}>近 90 天</option>
+              <option value="0" ${searchDays === 0 ? 'selected' : ''}>Time: All</option>
+              <option value="7" ${searchDays === 7 ? 'selected' : ''}>Last 7d</option>
+              <option value="30" ${searchDays === 30 ? 'selected' : ''}>Last 30d</option>
+              <option value="90" ${searchDays === 90 ? 'selected' : ''}>Last 90d</option>
             </select>
-            <input class="mv-input" id="mv-s-project" value="${esc(searchProject)}" placeholder="Project 过滤" style="width:120px;" />
+            <input class="mv-input" id="mv-s-project" value="${esc(searchProject)}" placeholder="Project filter" style="width:120px;" />
           </div>
           <div class="mv-list" style="margin-top:10px;max-height:280px;overflow-y:auto;">
             ${
               searchHits.length === 0
-                ? '<div class="mv-empty">输入关键词或调整筛选条件查看结果</div>'
+                ? '<div class="mv-empty">Type keywords or adjust filters to search the Vault</div>'
                 : searchHits
                     .map(
                       (h, idx) => `
@@ -228,35 +228,35 @@ export function createTimelineController(container: HTMLElement, cb: TimelineCal
         <div class="mv-card">
           <div class="mv-card-head">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong>多 Agent 日报时间线</strong>
+              <strong>Multi-Agent Daily Timeline</strong>
               <span class="mv-pill l0">agy ${tlCounts.agy ?? 0}</span>
               <span class="mv-pill ok">workbuddy ${tlCounts.workbuddy ?? 0}</span>
               <span class="mv-pill">codebuddy ${tlCounts.codebuddy ?? 0}</span>
             </div>
             <div class="mv-filters">
               <select class="mv-select" id="mv-tl-agent">
-                <option value="all" ${tlAgent === 'all' ? 'selected' : ''}>全部 Agent</option>
+                <option value="all" ${tlAgent === 'all' ? 'selected' : ''}>All Agents</option>
                 <option value="agy" ${tlAgent === 'agy' ? 'selected' : ''}>agy</option>
                 <option value="workbuddy" ${tlAgent === 'workbuddy' ? 'selected' : ''}>workbuddy</option>
                 <option value="codebuddy" ${tlAgent === 'codebuddy' ? 'selected' : ''}>codebuddy</option>
               </select>
               <select class="mv-select" id="mv-tl-project">
-                <option value="">全部项目</option>
+                <option value="">All Projects</option>
                 ${tlProjects.map((p) => `<option value="${esc(p)}" ${tlProject === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
               </select>
               <select class="mv-select" id="mv-tl-days">
-                <option value="7" ${tlDays === 7 ? 'selected' : ''}>近 7 天</option>
-                <option value="30" ${tlDays === 30 ? 'selected' : ''}>近 30 天</option>
-                <option value="90" ${tlDays === 90 ? 'selected' : ''}>近 90 天</option>
-                <option value="0" ${tlDays === 0 ? 'selected' : ''}>全部</option>
+                <option value="7" ${tlDays === 7 ? 'selected' : ''}>Last 7d</option>
+                <option value="30" ${tlDays === 30 ? 'selected' : ''}>Last 30d</option>
+                <option value="90" ${tlDays === 90 ? 'selected' : ''}>Last 90d</option>
+                <option value="0" ${tlDays === 0 ? 'selected' : ''}>All</option>
               </select>
-              <button class="mv-btn primary" id="mv-tl-new">+ 记一条日报</button>
+              <button class="mv-btn primary" id="mv-tl-new">+ Log Entry</button>
             </div>
           </div>
           <div class="mv-list">
             ${
               tlEntries.length === 0
-                ? '<div class="mv-empty">暂无匹配的日报条目</div>'
+                ? '<div class="mv-empty">No matching daily entries</div>'
                 : tlEntries
                     .map((item, idx) => {
                       const key = `${item.relPath}:${item.line}`;
@@ -269,8 +269,8 @@ export function createTimelineController(container: HTMLElement, cb: TimelineCal
                             <span class="mv-pill">${esc(item.project)}</span>
                             <span style="font-family:var(--mono);">${esc(item.relPath)}:${item.line}</span>
                             <span style="margin-left:auto;display:flex;gap:6px;">
-                              <button class="mv-btn sm" data-tl-toggle="${idx}">${expanded ? '收起' : '展开正文'}</button>
-                              <button class="mv-btn sm" data-tl-open="${idx}">打开编辑</button>
+                              <button class="mv-btn sm" data-tl-toggle="${idx}">${expanded ? 'Collapse' : 'Expand'}</button>
+                              <button class="mv-btn sm" data-tl-open="${idx}">Open</button>
                             </span>
                           </div>
                           <div style="font-weight:600;margin-bottom:3px;">${esc(item.title)}</div>
@@ -286,7 +286,7 @@ export function createTimelineController(container: HTMLElement, cb: TimelineCal
             }
           </div>
         </div>
-      </div>
+      </div></div>
     `;
 
     const qInput = container.querySelector('#mv-s-query') as HTMLInputElement | null;

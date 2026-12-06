@@ -26,8 +26,7 @@ def _vault_root() -> Path:
 VAULT = _vault_root()
 
 DEFAULT_L0_PATHS = [
-    "00-Core/persona.md",
-    "00-Core/user.md",
+    "00-Core/agent.md",
     "00-Core/protocol.md",
     "00-Agents/agy/adapter.md",
 ]
@@ -40,7 +39,7 @@ DEFAULT_MCP_NOTE = (
     "`vault_log`（固定写入 `01-Daily/agy/`）、`vault_search`、`vault_read`、`vault_status`、"
     "`vault_propose`（向 Memory Vault 审阅队列提交 `00-Core/` / `00-Agents/` 规则变更提案）、"
     "`vault_append`、`vault_patch`、`vault_replace`（均在底层走 `_tools/vault_io.py` / `_tools/vault_search.py` 并保留 `flock`）。\n"
-    "- 不要自动读取 `01-Daily/`、`99-Legacy/` 或 `skills-index.md`，仅在任务明确需要时按需读取或检索。"
+    "- 不要自动读取 `01-Daily/`、`99-Legacy/` 或 `skills-index.md`；`00-Core/user.md` 仅在涉及个人背景或偏好时按需读取。"
 )
 
 

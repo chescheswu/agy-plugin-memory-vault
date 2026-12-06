@@ -6,6 +6,7 @@ import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { marked } from 'marked';
+import { ICONS } from './icons.js';
 
 export interface OutlineHeading {
   level: number;
@@ -26,16 +27,18 @@ const editorTheme = EditorView.theme({
   },
   '.cm-content': {
     fontFamily: 'var(--mono)',
-    padding: '12px 0',
+    lineHeight: '1.62',
+    padding: '16px 8px',
     caretColor: 'var(--fg-1)',
   },
   '.cm-gutters': {
     backgroundColor: 'var(--bg-2)',
     color: 'var(--fg-3)',
     borderRight: '1px solid var(--bd-1)',
+    paddingRight: '4px',
   },
   '.cm-activeLine': {
-    backgroundColor: 'rgba(128, 128, 128, 0.08)',
+    backgroundColor: 'rgba(128, 128, 128, 0.07)',
   },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--bg-3)',
@@ -46,15 +49,16 @@ const editorTheme = EditorView.theme({
 });
 
 const mdHighlight = HighlightStyle.define([
-  { tag: tags.heading, fontWeight: '700', color: 'var(--fg-info)' },
-  { tag: tags.strong, fontWeight: '700' },
-  { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.link, color: 'var(--fg-info)', textDecoration: 'underline' },
-  { tag: tags.url, color: 'var(--fg-2)' },
-  { tag: tags.monospace, color: 'var(--fg-warn)', fontFamily: 'var(--mono)' },
-  { tag: tags.quote, color: 'var(--fg-2)', fontStyle: 'italic' },
-  { tag: tags.meta, color: 'var(--fg-3)' },
-  { tag: tags.comment, color: 'var(--fg-3)' },
+  { tag: tags.heading, fontWeight: '700', color: 'var(--syn-heading)' },
+  { tag: tags.strong, fontWeight: '700', color: 'var(--syn-strong)' },
+  { tag: tags.emphasis, fontStyle: 'italic', color: 'var(--fg-1)' },
+  { tag: tags.link, color: 'var(--syn-link)', textDecoration: 'underline' },
+  { tag: tags.url, color: 'var(--fg-3)' },
+  { tag: tags.monospace, color: 'var(--syn-code)', fontFamily: 'var(--mono)' },
+  { tag: tags.quote, color: 'var(--syn-quote)', fontStyle: 'italic' },
+  { tag: tags.list, color: 'var(--syn-heading)' },
+  { tag: tags.meta, color: 'var(--syn-meta)' },
+  { tag: tags.comment, color: 'var(--syn-meta)' },
 ]);
 
 export interface MarkdownEditorHandle {
@@ -214,7 +218,7 @@ export function renderMarkdownPreview(
   let body = markdownText.replace(/^---\n[\s\S]*?\n---\n?/, '');
 
   // Render <!-- t HH:MM --> and <!-- m ... --> comments into visible compact badges
-  body = body.replace(/<!--\s*t\s+(\d{1,2}:\d{2})\s*-->/g, (_, t) => `<span class="mv-meta-badge">🕒 ${escapeHtmlAttr(t)}</span>`);
+  body = body.replace(/<!--\s*t\s+(\d{1,2}:\d{2})\s*-->/g, (_, t) => `<span class="mv-meta-badge">${ICONS.clock} ${escapeHtmlAttr(t)}</span>`);
   body = body.replace(/<!--\s*m\s+([^>]+?)\s*-->/g, (_, m) => `<span class="mv-meta-badge">${escapeHtmlAttr(m.trim())}</span>`);
 
   // Convert Obsidian [[target|alias]] or [[target]] outside code blocks
@@ -226,7 +230,7 @@ export function renderMarkdownPreview(
   });
 
   const parsed = marked.parse(body, { async: false, gfm: true, breaks: false }) as string;
-  container.innerHTML = sanitizeHtml(parsed);
+  container.innerHTML = `<div class="mv-preview-inner">${sanitizeHtml(parsed)}</div>`;
 
   container.onclick = (e) => {
     const anchor = (e.target as HTMLElement | null)?.closest('a');

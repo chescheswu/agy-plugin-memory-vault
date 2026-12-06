@@ -97,7 +97,7 @@ function collectMarkdownFiles(scope) {
   const walk = (absDir, relDir, defaultAgent, defaultScope) => {
     if (!existsSync(absDir)) return;
     for (const ent of readdirSync(absDir, { withFileTypes: true })) {
-      if (IGNORE_DIRS.has(ent.name)) continue;
+      if (ent.name.startsWith('.') || IGNORE_DIRS.has(ent.name)) continue;
       const r = relDir ? `${relDir}/${ent.name}` : ent.name;
       const a = join(absDir, ent.name);
       if (ent.isDirectory()) {

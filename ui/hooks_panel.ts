@@ -81,6 +81,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
   let config: HooksConfig | null = null;
   let hooksJsonText = '';
   let hasBackup = false;
+  let isDirty = false;
   let simCwd = '';
   let previewData: {
     enabled: boolean;
@@ -115,6 +116,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
     config = res.config as HooksConfig;
     hooksJsonText = String(res.hooksJsonText || '{}');
     hasBackup = Boolean(res.hasBackup);
+    isDirty = false;
     await loadAudit();
     render();
   }
@@ -129,6 +131,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
     try {
       const res = await cb.callTool('ui_save_hooks_config', { config });
       config = res.config as HooksConfig;
+      isDirty = false;
       cb.toast('Hooks 配置已保存并即时生效');
       cb.onConfigSaved();
       render();
@@ -178,7 +181,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
           </label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="mv-pill ${status === 'over' ? 'draft' : status === 'warn' ? 'warn' : 'ok'}">基础 L0：${totalChars} 字 · ~${totalTokens} / ${budget} tokens</span>
-            <button class="mv-btn primary" id="hk-ss-save">保存配置</button>
+            <button class="mv-btn primary" id="hk-ss-save">Save Config</button>
           </div>
         </div>
 
@@ -217,7 +220,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                 <td>
                   <button class="mv-btn sm" data-ss-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
                   <button class="mv-btn sm" data-ss-down="${idx}" ${idx === ss.files.length - 1 ? 'disabled' : ''}>↓</button>
-                  <button class="mv-btn sm danger" data-ss-del="${idx}">移除</button>
+                  <button class="mv-btn sm danger" data-ss-del="${idx}">Remove</button>
                 </td>
               </tr>
             `
@@ -227,14 +230,14 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
         </table>
 
         <div style="display:flex;gap:8px;margin-top:10px;">
-          <input class="mv-input" id="hk-ss-add-path" placeholder="添加主库文件相对路径，如 00-Core/video-workflow-env.md" style="flex:1;" />
-          <button class="mv-btn" id="hk-ss-add-btn">+ 添加文件</button>
+          <input class="mv-input" id="hk-ss-add-path" placeholder="添加主库文件相对路径，如 00-Agents/agy/video-workflow-env.md" style="flex:1;" />
+          <button class="mv-btn" id="hk-ss-add-btn">+ Add File</button>
         </div>
 
         <div style="margin-top:16px;">
           <div class="mv-card-head" style="margin-bottom:6px;">
             <strong>按工作区条件注入规则（仅当 cwd / workspacePaths 命中时附加，自动去重）</strong>
-            <button class="mv-btn sm" id="hk-cond-add">+ 新增条件规则</button>
+            <button class="mv-btn sm" id="hk-cond-add">+ Add Rule</button>
           </div>
           <div class="mv-list">
             ${
@@ -252,7 +255,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                     </select>
                     <input class="mv-input" data-cond-pat="${idx}" value="${esc(r.workspacePattern)}" placeholder="工作区路径前缀或正则" style="flex:1;min-width:160px;font-family:var(--mono);" />
                     <input class="mv-input" data-cond-files="${idx}" value="${esc((r.files || []).join(', '))}" placeholder="附加主库文件（逗号分隔）" style="flex:1;min-width:180px;font-family:var(--mono);" />
-                    <button class="mv-btn sm danger" data-cond-del="${idx}">删</button>
+                    <button class="mv-btn sm danger" data-cond-del="${idx}">Del</button>
                   </div>
                 `
                     )
@@ -270,8 +273,8 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
         </div>
 
         <div style="display:flex;gap:8px;margin-top:14px;align-items:center;">
-          <input class="mv-input" id="hk-ss-sim-cwd" value="${esc(simCwd)}" placeholder="模拟工作区 cwd 路径（可选，如 /Users/you/Projects/foo）" style="flex:1;font-family:var(--mono);" />
-          <button class="mv-btn primary" id="hk-ss-preview">实时预览注入正文</button>
+          <input class="mv-input" id="hk-ss-sim-cwd" value="${esc(simCwd)}" placeholder="模拟工作区 cwd 路径（可选，如 /path/to/workspace）" style="flex:1;font-family:var(--mono);" />
+          <button class="mv-btn primary" id="hk-ss-preview">Preview Injection</button>
         </div>
       </div>
 
@@ -309,7 +312,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                       <td>${esc(s.heading)}</td>
                       <td>${s.chars}</td>
                       <td>~${s.estTokens}</td>
-                      <td><button class="mv-btn sm" data-topsec-open="${esc(s.path)}">打开文件</button></td>
+                      <td><button class="mv-btn sm" data-topsec-open="${esc(s.path)}">Open File</button></td>
                     </tr>
                   `
                     )
@@ -339,7 +342,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
             <input type="checkbox" id="hk-ptg-enabled" ${ptg.enabled ? 'checked' : ''} />
             启用 PreToolUse 安全护栏
           </label>
-          <button class="mv-btn primary" id="hk-ptg-save">保存护栏配置</button>
+          <button class="mv-btn primary" id="hk-ptg-save">Save Guard</button>
         </div>
 
         <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;">
@@ -368,12 +371,12 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                 <input class="mv-input" data-cmd-label="${i}" value="${esc(r.label)}" placeholder="名称" style="width:130px;" />
                 <input class="mv-input" data-cmd-pat="${i}" value="${esc(r.pattern)}" placeholder="Python 正则" style="flex:1;font-family:var(--mono);" />
                 <input class="mv-input" data-cmd-reason="${i}" value="${esc(r.reason)}" placeholder="拦截提示" style="flex:1;" />
-                <button class="mv-btn sm danger" data-cmd-del="${i}">删</button>
+                <button class="mv-btn sm danger" data-cmd-del="${i}">Del</button>
               </div>
             `
               )
               .join('')}
-            <button class="mv-btn sm" id="hk-cmd-add" style="align-self:flex-start;">+ 新增命令规则</button>
+            <button class="mv-btn sm" id="hk-cmd-add" style="align-self:flex-start;">+ Add Command Rule</button>
           </div>
         </div>
 
@@ -388,12 +391,12 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                 <input class="mv-input" data-path-label="${i}" value="${esc(r.label)}" placeholder="名称" style="width:130px;" />
                 <input class="mv-input" data-path-val="${i}" value="${esc(r.path)}" placeholder="绝对路径或主库相对路径" style="flex:1;font-family:var(--mono);" />
                 <input class="mv-input" data-path-reason="${i}" value="${esc(r.reason)}" placeholder="拦截提示" style="flex:1;" />
-                <button class="mv-btn sm danger" data-path-del="${i}">删</button>
+                <button class="mv-btn sm danger" data-path-del="${i}">Del</button>
               </div>
             `
               )
               .join('')}
-            <button class="mv-btn sm" id="hk-path-add" style="align-self:flex-start;">+ 新增路径规则</button>
+            <button class="mv-btn sm" id="hk-path-add" style="align-self:flex-start;">+ Add Path Rule</button>
           </div>
         </div>
       </div>
@@ -414,30 +417,30 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
             <option value="edit_file" ${testTool === 'edit_file' ? 'selected' : ''}>edit_file</option>
           </select>
           <input class="mv-input" id="hk-test-input" value="${esc(testInput)}" placeholder="输入模拟命令或文件路径" style="flex:1;font-family:var(--mono);" />
-          <button class="mv-btn primary" id="hk-test-run">测试</button>
+          <button class="mv-btn primary" id="hk-test-run">Test</button>
         </div>
         ${testResult?.reason ? `<div style="margin-top:8px;color:var(--fg-danger);font-size:12px;">拦截原因：${esc(testResult.reason)}</div>` : ''}
       </div>
 
       <div class="mv-card">
         <div class="mv-card-head">
-          <strong>拦截审计日志 (${auditItems.length})</strong>
+          <strong>Guard Audit Log (${auditItems.length})</strong>
           <div style="display:flex;gap:8px;align-items:center;">
             <select class="mv-select" id="hk-audit-filter">
-              <option value="all" ${auditFilter === 'all' ? 'selected' : ''}>全部</option>
-              <option value="deny" ${auditFilter === 'deny' ? 'selected' : ''}>仅 deny</option>
+              <option value="all" ${auditFilter === 'all' ? 'selected' : ''}>All</option>
+              <option value="deny" ${auditFilter === 'deny' ? 'selected' : ''}>deny only</option>
             </select>
-            <button class="mv-btn sm" id="hk-audit-refresh">刷新</button>
-            <button class="mv-btn sm danger" id="hk-audit-clear">清空日志</button>
+            <button class="mv-btn sm" id="hk-audit-refresh">Refresh</button>
+            <button class="mv-btn sm danger" id="hk-audit-clear">Clear Log</button>
           </div>
         </div>
         ${
           auditItems.length === 0
-            ? '<div class="mv-empty">暂无拦截记录</div>'
+            ? '<div class="mv-empty">No audit records</div>'
             : `
           <div style="max-height:240px;overflow-y:auto;">
             <table class="mv-table">
-              <thead><tr><th>时间</th><th>工具</th><th>规则</th><th>目标摘要</th><th>原因</th></tr></thead>
+              <thead><tr><th>Time</th><th>Tool</th><th>Rule</th><th>Target</th><th>Reason</th></tr></thead>
               <tbody>
                 ${auditItems
                   .map(
@@ -470,8 +473,8 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
         <div class="mv-card-head">
           <strong>hooks.json 原始配置</strong>
           <div style="display:flex;gap:8px;">
-            <button class="mv-btn" id="hk-raw-restore" ${hasBackup ? '' : 'disabled'}>回滚上一版</button>
-            <button class="mv-btn primary" id="hk-raw-save">校验并保存 hooks.json</button>
+            <button class="mv-btn" id="hk-raw-restore" ${hasBackup ? '' : 'disabled'}>Rollback</button>
+            <button class="mv-btn primary" id="hk-raw-save">Validate & Save hooks.json</button>
           </div>
         </div>
         <textarea class="mv-textarea" id="hk-raw-editor" rows="18" style="width:100%;font-family:var(--mono);font-size:12px;">${esc(hooksJsonText)}</textarea>
@@ -481,14 +484,14 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
 
   function render() {
     container.innerHTML = `
-      <div class="mv-scroll-page">
+      <div class="mv-scroll-page"><div class="mv-page-inner">
         <div class="mv-subtabs">
-          <button class="mv-btn ${subTab === 'session' ? 'primary' : ''}" data-sub="session">SessionStart (L0 注入)</button>
-          <button class="mv-btn ${subTab === 'guard' ? 'primary' : ''}" data-sub="guard">PreToolUse (安全护栏)</button>
-          <button class="mv-btn ${subTab === 'raw' ? 'primary' : ''}" data-sub="raw">高级 hooks.json</button>
+          <button class="mv-btn ${subTab === 'session' ? 'primary' : ''}" data-sub="session">SessionStart (L0)</button>
+          <button class="mv-btn ${subTab === 'guard' ? 'primary' : ''}" data-sub="guard">PreToolUse (Guard)</button>
+          <button class="mv-btn ${subTab === 'raw' ? 'primary' : ''}" data-sub="raw">Advanced hooks.json</button>
         </div>
         ${subTab === 'session' ? renderSessionTab() : subTab === 'guard' ? renderGuardTab() : renderRawTab()}
-      </div>
+      </div></div>
     `;
 
     container.querySelectorAll('[data-sub]').forEach((btn) => {
@@ -732,12 +735,14 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
       const ta = container.querySelector('#hk-raw-editor') as HTMLTextAreaElement | null;
       ta?.addEventListener('input', () => {
         hooksJsonText = ta.value;
+        isDirty = true;
       });
       container.querySelector('#hk-raw-save')?.addEventListener('click', async () => {
         try {
           const res = await cb.callTool('ui_save_hooks_json', { rawText: hooksJsonText });
           hooksJsonText = String(res.hooksJsonText || hooksJsonText);
           hasBackup = Boolean(res.hasBackup);
+          isDirty = false;
           cb.toast('hooks.json 已校验并保存（已自动备份旧版）');
           render();
         } catch (err) {
@@ -748,6 +753,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
         try {
           const res = await cb.callTool('ui_restore_hooks_json', {});
           hooksJsonText = String(res.hooksJsonText || '');
+          isDirty = false;
           cb.toast('已回滚至上一版 hooks.json');
           render();
         } catch (err) {
@@ -755,10 +761,21 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
         }
       });
     }
+
+    const markDirtyIfConfigControl = (e: Event) => {
+      const id = (e.target as HTMLElement | null)?.id || '';
+      if (id === 'hk-ss-sim-cwd' || id === 'hk-test-tool' || id === 'hk-test-input' || id === 'hk-audit-filter') {
+        return;
+      }
+      isDirty = true;
+    };
+    container.oninput = markDirtyIfConfigControl;
+    container.onchange = markDirtyIfConfigControl;
   }
 
   return {
     refresh: () => void loadState(),
+    isDirty: () => isDirty,
     render,
   };
 }

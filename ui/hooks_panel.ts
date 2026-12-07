@@ -194,6 +194,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
           <span style="font-size:11px;color:var(--fg-2);">${pct}%</span>
         </div>
 
+        <div class="mv-table-wrap" tabindex="0" role="region" aria-label="SessionStart files table">
         <table class="mv-table">
           <thead>
             <tr>
@@ -228,6 +229,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
               .join('')}
           </tbody>
         </table>
+        </div>
 
         <div style="display:flex;gap:8px;margin-top:10px;">
           <input class="mv-input" id="hk-ss-add-path" placeholder="添加主库文件相对路径，如 00-Agents/agy/video-workflow-env.md" style="flex:1;" />
@@ -301,6 +303,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
               ? `
             <details style="margin-bottom:10px;">
               <summary style="cursor:pointer;font-weight:600;margin-bottom:6px;">高占用段落 Top ${previewData.topSections.length}（排查 L0 膨胀）</summary>
+              <div class="mv-table-wrap" tabindex="0" role="region" aria-label="Top sections table">
               <table class="mv-table">
                 <thead><tr><th>文件</th><th>段落标题</th><th>字符</th><th>估算 tokens</th><th></th></tr></thead>
                 <tbody>
@@ -319,6 +322,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
                     .join('')}
                 </tbody>
               </table>
+              </div>
             </details>
           `
               : ''
@@ -438,7 +442,7 @@ export function createHooksPanelController(container: HTMLElement, cb: HooksPane
           auditItems.length === 0
             ? '<div class="mv-empty">No audit records</div>'
             : `
-          <div style="max-height:240px;overflow-y:auto;">
+          <div class="mv-table-wrap" style="max-height:240px;overflow-y:auto;" tabindex="0" role="region" aria-label="Guard audit log">
             <table class="mv-table">
               <thead><tr><th>Time</th><th>Tool</th><th>Rule</th><th>Target</th><th>Reason</th></tr></thead>
               <tbody>

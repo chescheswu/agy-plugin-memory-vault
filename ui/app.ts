@@ -52,13 +52,18 @@ function esc(s: string): string {
 
 const app = new App({ name: 'Memory Vault', version: '2.0.0' }, {});
 
+const isMobile = () => window.innerWidth < 768;
+const isTablet = () => window.innerWidth < 1024;
+
 let activeTab: 'vault' | 'inbox' | 'timeline' | 'hooks' = 'vault';
 let includeTools = false;
 let treeData: TreeNode[] = [];
 let l0Paths: string[] = [];
 let expandedDirs = new Set<string>(['00-Core', '00-Agents', '01-Daily', '02-Reviews']);
-let viewMode: 'source' | 'split' | 'preview' = 'split';
-let showOutline = true;
+let viewMode: 'source' | 'split' | 'preview' = isMobile() ? 'preview' : 'split';
+let showOutline = !isTablet();
+let mobileSidebarOpen = false;
+let mobileOutlineOpen = false;
 let draftCount = 0;
 let sidebarWidth = 256;
 let outlineWidth = 205;
@@ -153,6 +158,11 @@ async function openFile(relPath: string, targetLine = 0) {
       expandedDirs.add(parts.slice(0, i).join('/'));
     }
 
+    if (isMobile()) {
+      mobileSidebarOpen = false;
+      mobileOutlineOpen = false;
+      if (viewMode === 'split') viewMode = 'preview';
+    }
     switchTab('vault');
     renderVaultArea();
     if (editorHandle && targetLine > 0) {
@@ -491,6 +501,10 @@ function refreshLiveMetadataAndPreview() {
       b.addEventListener('click', () => {
         const ln = Number(b.getAttribute('data-oline'));
         editorHandle?.scrollToLine(ln);
+        if (isTablet()) {
+          mobileOutlineOpen = false;
+          syncMobileDrawers();
+        }
       });
     });
   }
@@ -558,6 +572,24 @@ function attachResizer(handle: HTMLElement | null, target: HTMLElement | null, s
   });
 }
 
+function syncMobileDrawers() {
+  const sidebarEl = document.getElementById('mv-sidebar');
+  const outlineEl = document.getElementById('mv-outline');
+  const backdropEl = document.getElementById('mv-drawer-backdrop');
+  const drawerBtn = document.getElementById('mv-mobile-drawer-btn');
+  sidebarEl?.classList.toggle('is-open', mobileSidebarOpen);
+  outlineEl?.classList.toggle('is-open', mobileOutlineOpen);
+  backdropEl?.classList.toggle('is-open', mobileSidebarOpen || mobileOutlineOpen);
+  drawerBtn?.setAttribute('aria-expanded', String(mobileSidebarOpen));
+}
+
+function closeMobileDrawers() {
+  if (!mobileSidebarOpen && !mobileOutlineOpen) return;
+  mobileSidebarOpen = false;
+  mobileOutlineOpen = false;
+  syncMobileDrawers();
+}
+
 function renderVaultArea() {
   if (editorHandle) {
     editorHandle.destroy();
@@ -566,10 +598,12 @@ function renderVaultArea() {
 
   const readOnly = activeDoc ? activeDoc.defaultReadOnly && !activeDoc.unlocked : true;
   const isL0 = activeDoc ? l0Paths.includes(activeDoc.relPath) : false;
+  const renderOutline = Boolean(activeDoc && (showOutline || isTablet()));
 
   vaultContainer.innerHTML = `
     <div class="mv-vault-layout">
-      <aside class="mv-sidebar" id="mv-sidebar" style="width:${sidebarWidth}px;">
+      <div class="mv-drawer-backdrop ${mobileSidebarOpen || mobileOutlineOpen ? 'is-open' : ''}" id="mv-drawer-backdrop"></div>
+      <aside class="mv-sidebar ${mobileSidebarOpen ? 'is-open' : ''}" id="mv-sidebar" style="width:${sidebarWidth}px;">
         <div class="mv-sidebar-head">
           <strong style="font-size:12px;">Files</strong>
           <div style="display:flex;gap:6px;align-items:center;">
@@ -577,6 +611,7 @@ function renderVaultArea() {
               <input type="checkbox" id="mv-show-tools" ${includeTools ? 'checked' : ''} />_tools
             </label>
             <button class="mv-btn sm" id="mv-root-new" title="New File in Root">${ICONS.filePlus}</button>
+            <button class="mv-icon-btn mv-mobile-only" id="mv-close-sidebar" aria-label="Close files">✕</button>
           </div>
         </div>
         <div class="mv-tree-scroll" id="mv-tree-scroll"></div>
@@ -592,13 +627,13 @@ function renderVaultArea() {
             <span class="mv-breadcrumb" title="${esc(activeDoc.relPath)}">${formatBreadcrumb(activeDoc.relPath)}</span>
             ${isL0 ? '<span class="mv-pill l0">L0</span>' : ''}
             ${activeDoc.dirty ? '<span class="mv-pill draft">Unsaved</span>' : '<span class="mv-pill ok">Synced</span>'}
-            <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+            <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <div class="mv-tabs">
                 <button class="mv-tab ${viewMode === 'source' ? 'active' : ''}" data-mode="source">Source</button>
-                <button class="mv-tab ${viewMode === 'split' ? 'active' : ''}" data-mode="split">Split</button>
+                <button class="mv-tab mv-mode-split ${viewMode === 'split' ? 'active' : ''}" data-mode="split">Split</button>
                 <button class="mv-tab ${viewMode === 'preview' ? 'active' : ''}" data-mode="preview">Preview</button>
               </div>
-              <button class="mv-btn sm" id="mv-toggle-outline">${showOutline ? 'Hide Outline' : 'Show Outline'}</button>
+              <button class="mv-btn sm" id="mv-toggle-outline">${isTablet() ? 'Outline' : showOutline ? 'Hide Outline' : 'Show Outline'}</button>
               ${activeDoc.dirty ? '<button class="mv-btn sm" id="mv-discard-draft">Discard Draft</button>' : ''}
               <button class="mv-btn sm primary" id="mv-save-btn" ${readOnly ? 'disabled' : ''}>Save (Cmd+S)</button>
             </div>
@@ -661,11 +696,14 @@ function renderVaultArea() {
       </section>
 
       ${
-        activeDoc && showOutline
+        renderOutline
           ? `
         <div class="mv-resizer" id="mv-resizer-right"></div>
-        <aside class="mv-outline" id="mv-outline" style="width:${outlineWidth}px;">
-          <div class="mv-sidebar-head"><strong style="font-size:12px;">Outline</strong></div>
+        <aside class="mv-outline ${mobileOutlineOpen ? 'is-open' : ''}" id="mv-outline" style="width:${outlineWidth}px;">
+          <div class="mv-sidebar-head">
+            <strong style="font-size:12px;">Outline</strong>
+            <button class="mv-icon-btn mv-tablet-only" id="mv-close-outline" aria-label="Close outline">✕</button>
+          </div>
           <div class="mv-outline-list" id="mv-outline-list"></div>
         </aside>
       `
@@ -677,6 +715,10 @@ function renderVaultArea() {
   attachResizer(vaultContainer.querySelector('#mv-resizer-left'), vaultContainer.querySelector('#mv-sidebar'), 'left');
   attachResizer(vaultContainer.querySelector('#mv-resizer-right'), vaultContainer.querySelector('#mv-outline'), 'right');
   renderTreeOnly();
+
+  vaultContainer.querySelector('#mv-drawer-backdrop')?.addEventListener('click', closeMobileDrawers);
+  vaultContainer.querySelector('#mv-close-sidebar')?.addEventListener('click', closeMobileDrawers);
+  vaultContainer.querySelector('#mv-close-outline')?.addEventListener('click', closeMobileDrawers);
 
   vaultContainer.querySelector('#mv-show-tools')?.addEventListener('change', (e) => {
     includeTools = (e.target as HTMLInputElement).checked;
@@ -706,8 +748,14 @@ function renderVaultArea() {
     });
   });
   vaultContainer.querySelector('#mv-toggle-outline')?.addEventListener('click', () => {
-    showOutline = !showOutline;
-    renderVaultArea();
+    if (isTablet()) {
+      mobileOutlineOpen = !mobileOutlineOpen;
+      mobileSidebarOpen = false;
+      syncMobileDrawers();
+    } else {
+      showOutline = !showOutline;
+      renderVaultArea();
+    }
   });
   vaultContainer.querySelector('#mv-save-btn')?.addEventListener('click', () => void saveCurrentFile(false));
   vaultContainer.querySelector('#mv-discard-draft')?.addEventListener('click', () => void discardDraftForActive());
@@ -753,6 +801,7 @@ function updateInboxBadge(count: number) {
 
 function switchTab(next: 'vault' | 'inbox' | 'timeline' | 'hooks') {
   activeTab = next;
+  closeMobileDrawers();
   rootEl.querySelectorAll('[data-main-tab]').forEach((btn) => {
     btn.classList.toggle('active', btn.getAttribute('data-main-tab') === next);
   });
@@ -771,6 +820,7 @@ function mountShell() {
   rootEl.innerHTML = `
     <div class="mv-shell">
       <header class="mv-topbar">
+        <button class="mv-btn sm mv-mobile-only" id="mv-mobile-drawer-btn" aria-label="Toggle files" aria-expanded="false" aria-controls="mv-sidebar">☰</button>
         <div class="mv-brand">
           ${ICONS.vault}
           <span>Memory Vault</span>
@@ -844,7 +894,37 @@ function mountShell() {
     void pollSyncState(true);
   });
 
+  document.getElementById('mv-mobile-drawer-btn')?.addEventListener('click', () => {
+    const nextOpen = !mobileSidebarOpen || activeTab !== 'vault';
+    if (activeTab !== 'vault') switchTab('vault');
+    mobileSidebarOpen = nextOpen;
+    mobileOutlineOpen = false;
+    syncMobileDrawers();
+  });
+
+  let wasMobile = isMobile();
+  window.addEventListener('resize', () => {
+    const nowMobile = isMobile();
+    if (nowMobile !== wasMobile) {
+      wasMobile = nowMobile;
+      if (nowMobile) {
+        if (viewMode === 'split') {
+          viewMode = 'preview';
+          renderVaultArea();
+        }
+      } else {
+        mobileSidebarOpen = false;
+        mobileOutlineOpen = false;
+        syncMobileDrawers();
+      }
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (mobileSidebarOpen || mobileOutlineOpen)) {
+      closeMobileDrawers();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       qSearch.focus();

@@ -1,7 +1,7 @@
 {
   "name": "chester-workflow",
   "displayName": "Memory Vault",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Memory Vault: full-page Markdown editor with wikilinks and draft protection, cross-agent search and daily timeline, visual Hooks manager, and vault MCP tools for Antigravity.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

@@ -11,45 +11,24 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { searchVault } from './search_timeline.mjs';
+import { getVaultRoot } from './vault_config.mjs';
+import { ioAppend, ioDailyLog, ioPatch, ioReadSection, ioReplace, ioStatus } from './vault_io_node.mjs';
 
 const execFileAsync = promisify(execFile);
 
-function resolveVaultRoot() {
-  const fromEnv = (process.env.VAULT_ROOT || process.env.CHESTER_VAULT_ROOT || '').trim();
-  if (fromEnv) {
-    const expanded = fromEnv.startsWith('~/') ? join(homedir(), fromEnv.slice(2)) : fromEnv;
-    return realpathSync(resolve(expanded));
-  }
-  const dataDir = (process.env.PLUGIN_DATA || '').trim();
-  if (dataDir) {
-    const cfgPath = join(dataDir, 'vault_config.json');
-    if (existsSync(cfgPath)) {
-      try {
-        const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
-        if (typeof cfg.vaultRoot === 'string' && cfg.vaultRoot.trim()) {
-          return realpathSync(resolve(cfg.vaultRoot.trim()));
-        }
-      } catch {
-        /* fall through to the explicit error below */
-      }
-    }
-  }
-  throw new Error(
-    'VAULT_ROOT is not configured. Set the VAULT_ROOT environment variable, or create ' +
-      '${PLUGIN_DATA}/vault_config.json with {"vaultRoot": "/absolute/path/to/vault"}.'
-  );
-}
-
-export const VAULT_ROOT = resolveVaultRoot();
-export const TOOLS_DIR = join(VAULT_ROOT, '_tools');
-export const VAULT_IO = join(TOOLS_DIR, 'vault_io.py');
-export const VAULT_SEARCH = join(TOOLS_DIR, 'vault_search.py');
-export const PYTHON_BIN =
-  process.env.PYTHON_BIN || (existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python3');
 export const TRASH_BIN = '/usr/bin/trash';
+
+export function requireVaultRoot() {
+  const root = getVaultRoot();
+  if (!root) {
+    throw new Error('Memory Vault 尚未初始化，请先完成引导建库或关联已有目录。');
+  }
+  return root;
+}
 
 const FORBIDDEN_TOP = new Set(['.git', '.locks', '.obsidian', '.workbuddy', '.DS_Store', '__pycache__']);
 const INVALID_NAME_RE = /[\\/\0\r\n]|^\.\.?$/;
@@ -91,10 +70,11 @@ export function resolveVaultPath(rawPath) {
   if (!rawPath || typeof rawPath !== 'string') {
     throw new Error('路径不能为空');
   }
+  const vaultRoot = requireVaultRoot();
   const expanded = rawPath.startsWith('~/') ? join(homedir(), rawPath.slice(2)) : rawPath;
-  const candidate = expanded.startsWith('/') ? expanded : join(VAULT_ROOT, expanded);
+  const candidate = expanded.startsWith('/') ? expanded : join(vaultRoot, expanded);
   const resolved = resolveWithExistingAncestor(candidate);
-  const rel = relative(VAULT_ROOT, resolved);
+  const rel = relative(vaultRoot, resolved);
   if (rel.startsWith('..') || rel === '..' || resolved === '..') {
     throw new Error(`路径不在主库内：${resolved}`);
   }
@@ -304,7 +284,7 @@ export class VaultService {
       return [...dirs, ...files];
     };
 
-    return walk(VAULT_ROOT, '');
+    return walk(requireVaultRoot(), '');
   }
 
   readFileForUi(rawPath) {
@@ -358,46 +338,39 @@ export class VaultService {
       });
     }
 
-    const tmp = writeTempMarkdown(text);
-    try {
-      const args = ['replace', '--file', absPath, '--content-file', tmp];
-      if (!forceOverwrite && expectSha256) {
-        args.push('--expect-sha256', expectSha256);
+    const vaultRoot = requireVaultRoot();
+    const { rc, out } = await ioReplace({
+      vaultRoot,
+      absPath,
+      content: text,
+      expectSha256: forceOverwrite ? '' : expectSha256 || '',
+    });
+    if (rc !== 0) {
+      if (out.includes('SHA 不符') && existsSync(absPath)) {
+        const diskContent = readFileSync(absPath, 'utf8');
+        const diskSha256 = sha256Text(diskContent);
+        return {
+          ok: false,
+          conflict: true,
+          diskContent,
+          diskSha256,
+          message: out,
+        };
       }
-      const { rc, out } = await runPythonScript(VAULT_IO, args);
-      if (rc !== 0) {
-        if (out.includes('SHA 不符') && existsSync(absPath)) {
-          const diskContent = readFileSync(absPath, 'utf8');
-          const diskSha256 = sha256Text(diskContent);
-          return {
-            ok: false,
-            conflict: true,
-            diskContent,
-            diskSha256,
-            message: out,
-          };
-        }
-        return { ok: false, conflict: false, message: out };
-      }
-
-      this.discardDraft(normRel);
-      const newSha256 = sha256File(absPath);
-      return {
-        ok: true,
-        conflict: false,
-        relPath: normRel,
-        sha256: newSha256,
-        frontmatter: extractFrontmatter(text),
-        outline: extractOutline(text),
-        message: out,
-      };
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore temp cleanup failure
-      }
+      return { ok: false, conflict: false, message: out };
     }
+
+    this.discardDraft(normRel);
+    const newSha256 = sha256File(absPath);
+    return {
+      ok: true,
+      conflict: false,
+      relPath: normRel,
+      sha256: newSha256,
+      frontmatter: extractFrontmatter(text),
+      outline: extractOutline(text),
+      message: out,
+    };
   }
 
   async createEntry({ parentRelDir = '', name, kind = 'file', initialContent = '', unlockReadOnly = false }) {
@@ -409,7 +382,8 @@ export class VaultService {
       ? `${cleanName}.md`
       : cleanName;
 
-    const parent = parentRelDir ? resolveVaultPath(parentRelDir) : { absPath: VAULT_ROOT, relPath: '' };
+    const vaultRoot = requireVaultRoot();
+    const parent = parentRelDir ? resolveVaultPath(parentRelDir) : { absPath: vaultRoot, relPath: '' };
     if (!existsSync(parent.absPath) || !statSync(parent.absPath).isDirectory()) {
       throw new Error(`父目录不存在：${parent.relPath || '/'}`);
     }
@@ -433,20 +407,11 @@ export class VaultService {
 
     const title = finalName.replace(/\.md$/i, '');
     const body = initialContent && initialContent.trim() ? initialContent : `# ${title}\n\n`;
-    const tmp = writeTempMarkdown(body);
-    try {
-      const { rc, out } = await runPythonScript(VAULT_IO, ['replace', '--file', absPath, '--content-file', tmp]);
-      if (rc !== 0) {
-        throw new Error(out);
-      }
-      return { ok: true, kind: 'file', relPath: targetRel, message: out };
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
+    const { rc, out } = await ioReplace({ vaultRoot, absPath, content: body });
+    if (rc !== 0) {
+      throw new Error(out);
     }
+    return { ok: true, kind: 'file', relPath: targetRel, message: out };
   }
 
   renameEntry({ relPath, newName, unlockReadOnly = false }) {
@@ -498,7 +463,14 @@ export class VaultService {
     if (!existsSync(absPath)) {
       throw new Error(`目标不存在：${normRel}`);
     }
-    await execFileAsync(TRASH_BIN, [absPath]);
+    const vaultRoot = requireVaultRoot();
+    if (existsSync(TRASH_BIN)) {
+      await execFileAsync(TRASH_BIN, [absPath]);
+    } else {
+      const trashDir = join(vaultRoot, '.trash');
+      mkdirSync(trashDir, { recursive: true });
+      renameSync(absPath, join(trashDir, `${Date.now()}-${basename(absPath)}`));
+    }
     this.discardDraft(normRel);
     return { ok: true, trashed: normRel };
   }
@@ -521,7 +493,7 @@ export class VaultService {
         else if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) allFiles.push(r);
       }
     };
-    walk(VAULT_ROOT, '');
+    walk(requireVaultRoot(), '');
 
     const targetWithExt = cleaned.toLowerCase().endsWith('.md') ? cleaned : `${cleaned}.md`;
     const exact = allFiles.find((f) => f.toLowerCase() === targetWithExt.toLowerCase());
@@ -539,54 +511,47 @@ export class VaultService {
   // ---- Legacy 7 Agent MCP tools (preserve exact semantics & guardrails) ----
 
   async agentVaultLog(args) {
-    const tmp = writeTempMarkdown(String(args.body ?? ''));
-    try {
-      const cmdArgs = [
-        'log',
-        '--agent',
-        'agy',
-        '--project',
-        String(args.project ?? ''),
-        '--title',
-        String(args.title ?? ''),
-        '--body-file',
-        tmp,
-      ];
-      if (args.date) cmdArgs.push('--date', String(args.date));
-      if (args.time) cmdArgs.push('--time', String(args.time));
-      if (args.dry_run) cmdArgs.push('--dry-run');
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
-    }
+    return await ioDailyLog({
+      vaultRoot: requireVaultRoot(),
+      agent: 'agy',
+      project: String(args.project ?? 'general'),
+      title: String(args.title ?? ''),
+      body: String(args.body ?? ''),
+      date: args.date ? String(args.date) : '',
+      time: args.time ? String(args.time) : '',
+      dryRun: Boolean(args.dry_run),
+    });
   }
 
   async agentVaultSearch(args) {
     const query = String(args.query ?? '').trim();
     if (!query) return { rc: 1, out: 'query 不能为空' };
-    // Bugfix over old python wrapper: pass query as a single argument for argparse --query
-    const cmdArgs = ['find', '--query', query];
-    if (args.project) cmdArgs.push('--project', String(args.project));
-    if (args.agent) cmdArgs.push('--agent', String(args.agent));
-    if (args.scope) cmdArgs.push('--scope', String(args.scope));
-    if (args.days !== undefined && args.days !== null) cmdArgs.push('--days', String(Number(args.days)));
-    if (args.limit !== undefined && args.limit !== null) cmdArgs.push('--limit', String(Number(args.limit)));
-    return await runPythonScript(VAULT_SEARCH, cmdArgs);
+    const res = searchVault({
+      query,
+      project: args.project ? String(args.project) : '',
+      agent: args.agent ? String(args.agent) : 'all',
+      scope: args.scope ? String(args.scope) : 'all',
+      days: args.days !== undefined && args.days !== null ? Number(args.days) : 0,
+      limit: args.limit !== undefined && args.limit !== null ? Number(args.limit) : 20,
+    });
+    if (res.items.length === 0) return { rc: 0, out: `No matches for "${query}".` };
+    const lines = res.items.map((h) => `${h.relPath}:${h.line} [${h.agent}/${h.project}] ${h.title} — ${h.snippet}`);
+    return { rc: 0, out: lines.join('\n') };
   }
 
   async agentVaultRead(args) {
     const { absPath } = resolveVaultPath(String(args.file ?? ''));
-    const cmdArgs = ['read', '--file', absPath, '--section', String(args.section ?? '')];
-    if (args.limit !== undefined && args.limit !== null) cmdArgs.push('--limit', String(Number(args.limit)));
-    return await runPythonScript(VAULT_SEARCH, cmdArgs);
+    return ioReadSection({
+      absPath,
+      section: String(args.section ?? ''),
+      limit: args.limit !== undefined && args.limit !== null ? Number(args.limit) : 3000,
+    });
   }
 
   async agentVaultStatus() {
-    return await runPythonScript(VAULT_IO, ['status']);
+    const root = getVaultRoot();
+    if (!root) return { rc: 0, out: 'Memory Vault not initialized yet. Open Memory Vault UI to set up.' };
+    return ioStatus({ vaultRoot: root });
   }
 
   async agentVaultAppend(args) {
@@ -595,18 +560,12 @@ export class VaultService {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL 只读保护区禁止写入：${absPath}` };
     }
-    const tmp = writeTempMarkdown(String(args.content ?? ''));
-    try {
-      const cmdArgs = ['append', '--file', absPath, '--content-file', tmp];
-      if (args.expect_sha256) cmdArgs.push('--expect-sha256', String(args.expect_sha256));
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
-    }
+    return await ioAppend({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      content: String(args.content ?? ''),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : '',
+    });
   }
 
   async agentVaultPatch(args) {
@@ -615,22 +574,14 @@ export class VaultService {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL 只读保护区禁止写入：${absPath}` };
     }
-    const ftmp = writeTempMarkdown(String(args.find ?? ''));
-    const rtmp = writeTempMarkdown(String(args.replace ?? ''));
-    try {
-      const cmdArgs = ['patch', '--file', absPath, '--find-file', ftmp, '--replace-file', rtmp];
-      if (args.expect_sha256) cmdArgs.push('--expect-sha256', String(args.expect_sha256));
-      if (args.all) cmdArgs.push('--all');
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      for (const t of [ftmp, rtmp]) {
-        try {
-          unlinkSync(t);
-        } catch {
-          // ignore
-        }
-      }
-    }
+    return await ioPatch({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      find: String(args.find ?? ''),
+      replace: String(args.replace ?? ''),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : '',
+      all: Boolean(args.all),
+    });
   }
 
   async agentVaultReplace(args) {
@@ -639,17 +590,11 @@ export class VaultService {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL 只读保护区禁止写入：${absPath}` };
     }
-    const tmp = writeTempMarkdown(String(args.content ?? ''));
-    try {
-      const cmdArgs = ['replace', '--file', absPath, '--content-file', tmp];
-      if (args.expect_sha256) cmdArgs.push('--expect-sha256', String(args.expect_sha256));
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
-    }
+    return await ioReplace({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      content: String(args.content ?? ''),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : '',
+    });
   }
 }

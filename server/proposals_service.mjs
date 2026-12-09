@@ -1,16 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  classifyPath,
-  resolveVaultPath,
-  runPythonScript,
-  TOOLS_DIR,
-  VAULT_IO,
-} from './vault_service.mjs';
-
-const AUDIT_PY = join(TOOLS_DIR, 'audit.py');
+import { getVaultRoot } from './vault_config.mjs';
+import { ioAppend, ioAuditInbox, ioDisposeCandidate, ioPatch, ioReplace } from './vault_io_node.mjs';
+import { classifyPath, resolveVaultPath } from './vault_service.mjs';
 
 function sha256Text(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -299,49 +292,43 @@ export class ProposalsService {
     if (p.status !== 'pending') {
       throw new Error(`提案状态为 ${p.status}，无法重复批准`);
     }
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) throw new Error('Vault 尚未初始化');
     const { absPath } = resolveVaultPath(p.relPath);
-    const tmps = [];
-    try {
-      let res;
-      if (p.mode === 'patch') {
-        const ftmp = writeTmpText(p.find);
-        const rtmp = writeTmpText(p.replace);
-        tmps.push(ftmp, rtmp);
-        const args = ['patch', '--file', absPath, '--find-file', ftmp, '--replace-file', rtmp];
-        if (p.baseSha256) args.push('--expect-sha256', p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      } else if (p.mode === 'append') {
-        const ctmp = writeTmpText(p.content);
-        tmps.push(ctmp);
-        const args = ['append', '--file', absPath, '--content-file', ctmp];
-        if (p.baseSha256) args.push('--expect-sha256', p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      } else {
-        const ctmp = writeTmpText(p.content);
-        tmps.push(ctmp);
-        const args = ['replace', '--file', absPath, '--content-file', ctmp];
-        if (p.baseSha256) args.push('--expect-sha256', p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      }
-
-      if (res.rc !== 0) {
-        throw new Error(res.out || 'vault_io.py 执行失败');
-      }
-
-      p.status = 'approved';
-      p.resolvedAt = new Date().toISOString();
-      p.applyOutput = res.out;
-      this._saveProposalObj(p);
-      return { ok: true, proposal: p, message: res.out };
-    } finally {
-      for (const t of tmps) {
-        try {
-          unlinkSync(t);
-        } catch {
-          // ignore
-        }
-      }
+    let res;
+    if (p.mode === 'patch') {
+      res = await ioPatch({
+        vaultRoot,
+        absPath,
+        find: p.find,
+        replace: p.replace,
+        expectSha256: p.baseSha256 || '',
+      });
+    } else if (p.mode === 'append') {
+      res = await ioAppend({
+        vaultRoot,
+        absPath,
+        content: p.content,
+        expectSha256: p.baseSha256 || '',
+      });
+    } else {
+      res = await ioReplace({
+        vaultRoot,
+        absPath,
+        content: p.content,
+        expectSha256: p.baseSha256 || '',
+      });
     }
+
+    if (res.rc !== 0) {
+      throw new Error(res.out || '应用提案失败');
+    }
+
+    p.status = 'approved';
+    p.resolvedAt = new Date().toISOString();
+    p.applyOutput = res.out;
+    this._saveProposalObj(p);
+    return { ok: true, proposal: p, message: res.out };
   }
 
   rejectProposal({ id, reason = '' }) {
@@ -366,17 +353,12 @@ export class ProposalsService {
   }
 
   async getAuditInbox({ days = 14 } = {}) {
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) {
+      return { currentWeek: currentIsoWeek(), readyCount: 0, ledger: { rows: [] }, evidence: { items: [] } };
+    }
     const d = Math.max(1, Math.min(Number(days) || 14, 90));
-    const [ledgerRes, evRes] = await Promise.all([
-      runPythonScript(AUDIT_PY, ['ledger']),
-      runPythonScript(AUDIT_PY, ['evidence', '--days', String(d)]),
-    ]);
-
-    if (ledgerRes.rc !== 0) throw new Error(`audit.py ledger 失败：${ledgerRes.out}`);
-    if (evRes.rc !== 0) throw new Error(`audit.py evidence 失败：${evRes.out}`);
-
-    const ledger = JSON.parse(ledgerRes.out);
-    const evidence = JSON.parse(evRes.out);
+    const { ledger, evidence } = ioAuditInbox({ vaultRoot, dataDir: this.dataDir, days: d });
     const rows = Array.isArray(ledger?.rows) ? ledger.rows : [];
     const readyCount = rows.filter((r) => Boolean(r.ready)).length;
 
@@ -394,15 +376,9 @@ export class ProposalsService {
     if (!['closed', 'deferred', 'promoted'].includes(state)) {
       throw new Error(`无效处置状态：${state}`);
     }
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) throw new Error('Vault 尚未初始化');
     const targetWeek = String(week || '').trim() || currentIsoWeek();
-    const args = ['disposition', '--key', cleanKey, '--week', targetWeek, '--state', state];
-    if (String(note || '').trim()) {
-      args.push('--note', String(note).trim());
-    }
-    const res = await runPythonScript(AUDIT_PY, args);
-    if (res.rc !== 0) {
-      throw new Error(res.out || 'audit.py disposition 失败');
-    }
-    return JSON.parse(res.out);
+    return ioDisposeCandidate({ vaultRoot, dataDir: this.dataDir, key: cleanKey, state, week: targetWeek, note });
   }
 }

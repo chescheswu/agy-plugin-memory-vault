@@ -1,21 +1,9 @@
-import { existsSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { runPythonScript, VAULT_IO, VAULT_ROOT } from './vault_service.mjs';
+import { getVaultRoot } from './vault_config.mjs';
+import { ioDailyLog } from './vault_io_node.mjs';
 
-const PROTOCOL_PROJECTS = [
-  'MScGAH',
-  'COMP5511',
-  'COMP5541',
-  'AIH5501',
-  'AIH5571',
-  'AIH5904',
-  'AIH5035',
-  'CanvasBar',
-  'workflow',
-  'env',
-  'general',
-];
+const PROTOCOL_PROJECTS = ['general', 'workflow'];
 
 const IGNORE_DIRS = new Set(['.git', '.locks', '.obsidian', '.workbuddy', '__pycache__', '_tools']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -92,6 +80,8 @@ function splitSectionsWithLine(text, fallbackTitle) {
 }
 
 function collectMarkdownFiles(scope) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) return [];
   const results = [];
 
   const walk = (absDir, relDir, defaultAgent, defaultScope) => {
@@ -123,19 +113,21 @@ function collectMarkdownFiles(scope) {
   };
 
   if (scope === 'all' || scope === 'daily') {
-    walk(join(VAULT_ROOT, '01-Daily'), '01-Daily', 'agy', 'daily');
+    walk(join(vaultRoot, '01-Daily'), '01-Daily', 'agy', 'daily');
   }
   if (scope === 'all' || scope === 'core_reviews') {
-    walk(join(VAULT_ROOT, '00-Core'), '00-Core', 'core', 'core_reviews');
-    walk(join(VAULT_ROOT, '00-Agents'), '00-Agents', 'core', 'core_reviews');
-    walk(join(VAULT_ROOT, '02-Reviews'), '02-Reviews', 'review', 'core_reviews');
-    const rootReadme = join(VAULT_ROOT, 'README.md');
-    if (existsSync(rootReadme)) {
-      results.push({ absPath: rootReadme, relPath: 'README.md', agent: 'core', date: '', bucket: 'core_reviews' });
+    walk(join(vaultRoot, '00-Core'), '00-Core', 'core', 'core_reviews');
+    walk(join(vaultRoot, '00-Agents'), '00-Agents', 'core', 'core_reviews');
+    walk(join(vaultRoot, '02-Reviews'), '02-Reviews', 'review', 'core_reviews');
+    for (const rootDoc of ['Welcome.md', 'README.md']) {
+      const p = join(vaultRoot, rootDoc);
+      if (existsSync(p)) {
+        results.push({ absPath: p, relPath: rootDoc, agent: 'core', date: '', bucket: 'core_reviews' });
+      }
     }
   }
   if (scope === 'all' || scope === 'legacy') {
-    walk(join(VAULT_ROOT, '99-Legacy'), '99-Legacy', 'legacy', 'legacy');
+    walk(join(vaultRoot, '99-Legacy'), '99-Legacy', 'legacy', 'legacy');
   }
 
   return results;
@@ -221,7 +213,16 @@ export function searchVault({ query = '', scope = 'all', agent = 'all', project 
 }
 
 export function getDailyTimeline({ agent = 'all', project = '', days = 30, limit = 100 } = {}) {
-  const dailyRoot = join(VAULT_ROOT, '01-Daily');
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) {
+    return {
+      total: 0,
+      agentCounts: { agy: 0, workbuddy: 0, codebuddy: 0 },
+      availableProjects: [...PROTOCOL_PROJECTS],
+      items: [],
+    };
+  }
+  const dailyRoot = join(vaultRoot, '01-Daily');
   const minDate = cutoffDate(days);
   const projFilter = String(project || '').trim().toLowerCase();
   const entries = [];
@@ -243,7 +244,7 @@ export function getDailyTimeline({ agent = 'all', project = '', days = 30, limit
           if (minDate && date < minDate) continue;
 
           const absPath = join(mPath, f.name);
-          const relPath = relative(VAULT_ROOT, absPath).replace(/\\/g, '/');
+          const relPath = relative(vaultRoot, absPath).replace(/\\/g, '/');
           let text;
           try {
             text = readFileSync(absPath, 'utf8').slice(0, MAX_READ_CHARS);
@@ -298,27 +299,24 @@ export function getDailyTimeline({ agent = 'all', project = '', days = 30, limit
 }
 
 export async function quickLogDaily({ agent = 'agy', project = 'general', title, body, date, time, dryRun = false }) {
-  const allowed = new Set(['agy', 'workbuddy', 'codebuddy']);
-  if (!allowed.has(agent)) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) throw new Error('Vault not initialized');
+  const cleanAgent = String(agent || 'agy').trim();
+  if (!/^[a-zA-Z0-9_-]+$/.test(cleanAgent)) {
     throw new Error(`不支持的 agent：${agent}`);
   }
   if (!String(title || '').trim()) throw new Error('主题标题不能为空');
   if (!String(body || '').trim()) throw new Error('正文不能为空');
 
-  const tmp = join(tmpdir(), `mv-log-${process.pid}-${Date.now()}.md`);
-  writeFileSync(tmp, String(body), 'utf8');
-  try {
-    const args = ['log', '--agent', agent, '--project', String(project || 'general'), '--title', String(title), '--body-file', tmp];
-    if (date) args.push('--date', String(date));
-    if (time) args.push('--time', String(time));
-    if (dryRun) args.push('--dry-run');
-    const { rc, out } = await runPythonScript(VAULT_IO, args);
-    return { ok: rc === 0, dryRun: Boolean(dryRun), message: out };
-  } finally {
-    try {
-      unlinkSync(tmp);
-    } catch {
-      // ignore
-    }
-  }
+  const { rc, out } = await ioDailyLog({
+    vaultRoot,
+    agent: cleanAgent,
+    project: String(project || 'general'),
+    title: String(title),
+    body: String(body),
+    date: date ? String(date) : '',
+    time: time ? String(time) : '',
+    dryRun: Boolean(dryRun),
+  });
+  return { ok: rc === 0, dryRun: Boolean(dryRun), message: out };
 }

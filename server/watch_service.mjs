@@ -56,16 +56,18 @@ export class WatchService {
   }
 
   _initWatchers() {
-    this._attachWatcher(this.vaultRoot, { recursive: true }, (_evt, filename) => {
-      const norm = filename.replace(/\\/g, '/');
-      if (isIgnoredRel(norm)) return;
-      this._debounceBump(`vault:${norm.startsWith('_tools/state/ledger.json') || norm.startsWith('01-Daily/') ? 'vi' : 'v'}`, () => {
-        this.bump('vault');
-        if (norm.includes('ledger.json') || norm.startsWith('01-Daily/')) {
-          this.bump('inbox');
-        }
+    if (this.vaultRoot) {
+      this._attachWatcher(this.vaultRoot, { recursive: true }, (_evt, filename) => {
+        const norm = filename.replace(/\\/g, '/');
+        if (isIgnoredRel(norm)) return;
+        this._debounceBump(`vault:${norm.startsWith('_tools/state/ledger.json') || norm.startsWith('01-Daily/') ? 'vi' : 'v'}`, () => {
+          this.bump('vault');
+          if (norm.includes('ledger.json') || norm.startsWith('01-Daily/')) {
+            this.bump('inbox');
+          }
+        });
       });
-    });
+    }
 
     this._attachWatcher(this.dataDir, { recursive: true }, (_evt, filename) => {
       const norm = filename.replace(/\\/g, '/');
@@ -89,6 +91,14 @@ export class WatchService {
         });
       }
     });
+  }
+
+  rebindVaultRoot(nextRoot) {
+    this.vaultRoot = nextRoot || '';
+    this.close();
+    this._initWatchers();
+    this.bump('vault');
+    this.bump('inbox');
   }
 
   bump(kind) {

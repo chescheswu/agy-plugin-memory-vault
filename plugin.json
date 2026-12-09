@@ -1,13 +1,13 @@
 {
   "name": "chester-workflow",
   "displayName": "Memory Vault",
-  "version": "2.1.0",
-  "description": "Memory Vault: full-page Markdown editor with wikilinks and draft protection, cross-agent search and daily timeline, visual Hooks manager, and vault MCP tools for Antigravity.",
+  "version": "3.0.0",
+  "description": "Local-first AI Memory Vault for Antigravity: Markdown editor with wikilinks, interactive Memory Tree graph, Proposal & Insight review workbench, 3-step Setup Wizard, and pure-Node lifecycle hooks.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open Memory Vault",
-    "What did my agents record recently?",
-    "Write today's summary to my daily log"
+    "Log today's progress to Memory Vault",
+    "Search recent daily logs in Memory Vault"
   ],
   "author": {
     "name": "chescheswu",

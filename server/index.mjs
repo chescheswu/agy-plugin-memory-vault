@@ -11,9 +11,11 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { HooksService } from './hooks_service.mjs';
+import { buildMemoryGraph, getNodeDiff } from './memory_graph_service.mjs';
 import { ProposalsService } from './proposals_service.mjs';
 import { getDailyTimeline, quickLogDaily, searchVault } from './search_timeline.mjs';
-import { VAULT_ROOT, VaultService } from './vault_service.mjs';
+import { getVaultConfig, getVaultRoot, initVaultConfigStore, linkExistingVault, scaffoldNewVault } from './vault_config.mjs';
+import { VaultService } from './vault_service.mjs';
 import { WatchService } from './watch_service.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,11 +45,12 @@ function resolveAppHtmlPath() {
 const dataDir = parseDataDirArg();
 process.env.PLUGIN_DATA = dataDir;
 process.env.PLUGIN_ROOT = PLUGIN_ROOT;
+initVaultConfigStore(dataDir);
 
 const vaultService = new VaultService(dataDir);
 const hooksService = new HooksService(PLUGIN_ROOT, dataDir);
 const proposalsService = new ProposalsService(dataDir);
-const watchService = new WatchService({ vaultRoot: VAULT_ROOT, pluginRoot: PLUGIN_ROOT, dataDir });
+const watchService = new WatchService({ vaultRoot: getVaultRoot() || '', pluginRoot: PLUGIN_ROOT, dataDir });
 
 const TOOLS = [
   // ---- Model-visible UI Entrypoint ----
@@ -55,13 +58,13 @@ const TOOLS = [
     name: 'open_memory_vault',
     title: 'Memory Vault',
     description:
-      'Open the full-page Memory Vault workspace to edit Memory Vault Markdown notes, browse cross-agent daily timelines, search the vault, and manage lifecycle hooks.',
+      'Open the full-page Memory Vault workspace to edit Markdown notes, explore the Memory Tree graph, review proposals & daily journals, and manage lifecycle hooks.',
     inputSchema: {
       type: 'object',
       properties: {
         tab: {
           type: 'string',
-          enum: ['vault', 'inbox', 'timeline', 'hooks'],
+          enum: ['vault', 'graph', 'review', 'settings'],
           description: 'Optional initial tab to display.',
         },
         file: {
@@ -87,7 +90,7 @@ const TOOLS = [
     name: 'vault_propose',
     title: 'Vault Propose',
     description:
-      'Submit a staged change proposal (patch/append/replace) for 00-Core/ or 00-Agents/ rules into the Memory Vault review inbox for review.',
+      'Submit a staged change proposal (patch/append/replace) for 00-Core/ or 00-Agents/ rules into the Memory Vault review inbox for user approval.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -109,7 +112,7 @@ const TOOLS = [
     name: 'vault_log',
     title: 'Vault Log',
     description:
-      'Append a structured daily log entry for AGY into 01-Daily/agy/YYYY-MM/YYYY-MM-DD.md via _tools/vault_io.py log (with flock).',
+      'Append a structured daily log entry into 01-Daily/agy/YYYY-MM/YYYY-MM-DD.md with atomic file locking.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,7 +130,7 @@ const TOOLS = [
     name: 'vault_search',
     title: 'Vault Search',
     description:
-      'Stage-1 two-step search across Memory Vault daily logs (WorkBuddy & AGY) and/or 99-Legacy via _tools/vault_search.py find. Returns 1-line summaries only.',
+      'Stage-1 two-step search across Memory Vault daily logs and/or 99-Legacy. Returns 1-line summaries only.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -145,7 +148,7 @@ const TOOLS = [
     name: 'vault_read',
     title: 'Vault Read',
     description:
-      'Stage-2 single-section reader via _tools/vault_search.py read. Fetches only the matched heading section (capped at 3000 chars by default).',
+      'Stage-2 single-section reader. Fetches only the matched heading section (capped at 3000 chars by default).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -159,14 +162,14 @@ const TOOLS = [
   {
     name: 'vault_status',
     title: 'Vault Status',
-    description: 'Check Memory Vault daily and legacy status via _tools/vault_io.py status.',
+    description: 'Check Memory Vault status, file counts, and active root path.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'vault_append',
     title: 'Vault Append',
     description:
-      'Append Markdown content to a writable file inside Memory Vault via _tools/vault_io.py append (blocks 99-Legacy and 01-Daily/workbuddy).',
+      'Append Markdown content to a writable file inside Memory Vault (blocks 99-Legacy and 01-Daily/workbuddy).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -181,7 +184,7 @@ const TOOLS = [
     name: 'vault_patch',
     title: 'Vault Patch',
     description:
-      'Exact snippet replacement in a writable Memory Vault file via _tools/vault_io.py patch (blocks 99-Legacy and 01-Daily/workbuddy).',
+      'Exact snippet replacement in a writable Memory Vault file (blocks 99-Legacy and 01-Daily/workbuddy).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -198,7 +201,7 @@ const TOOLS = [
     name: 'vault_replace',
     title: 'Vault Replace',
     description:
-      'Whole-file replacement in a writable Memory Vault file via _tools/vault_io.py replace (requires expect_sha256 when overwriting existing files; blocks 99-Legacy and 01-Daily/workbuddy).',
+      'Whole-file replacement in a writable Memory Vault file (requires expect_sha256 when overwriting existing files; blocks 99-Legacy and 01-Daily/workbuddy).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -514,6 +517,63 @@ const TOOLS = [
         properties: { activeFileRelPath: { type: 'string' } },
       },
     },
+    {
+      name: 'ui_get_memory_graph',
+      description: 'App-only: build interactive Memory Tree and keyword graph with git mutation history.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          includeLegacy: { type: 'boolean' },
+          maxCommits: { type: 'number' },
+        },
+      },
+    },
+    {
+      name: 'ui_get_node_diff',
+      description: 'App-only: get structured git diff or preview for a vault note node.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          relPath: { type: 'string' },
+          commitHash: { type: 'string' },
+        },
+        required: ['relPath'],
+      },
+    },
+    {
+      name: 'ui_get_vault_config',
+      description: 'App-only: get active vault path, onboarding status, and suggested defaults.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'ui_init_vault',
+      description: 'App-only: scaffold a brand-new Memory Vault at targetPath and activate it.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          targetPath: { type: 'string' },
+          vaultName: { type: 'string' },
+          agents: { type: 'array', items: { type: 'string' } },
+          userName: { type: 'string' },
+          userRole: { type: 'string' },
+          initGit: { type: 'boolean' },
+        },
+      },
+    },
+    {
+      name: 'ui_link_vault',
+      description: 'App-only: link an existing Markdown/Obsidian directory as Memory Vault.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          targetPath: { type: 'string' },
+          vaultName: { type: 'string' },
+          agents: { type: 'array', items: { type: 'string' } },
+          addMissingDirs: { type: 'boolean' },
+        },
+        required: ['targetPath'],
+      },
+    },
   ].map((t) => ({
     ...t,
     title: t.name,
@@ -536,7 +596,7 @@ function legacyResult(res) {
 }
 
 const server = new Server(
-  { name: 'chester-workflow-vault', version: '2.0.0' },
+  { name: 'chester-workflow-vault', version: '3.0.0' },
   { capabilities: { tools: {}, resources: {} } }
 );
 
@@ -581,6 +641,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     // ---- Model tools ----
     if (name === 'open_memory_vault') {
+      const vaultConfig = getVaultConfig();
       const status = await vaultService.agentVaultStatus();
       const props = proposalsService.listProposals({ status: 'pending' });
       let readyCandidatesCount = 0;
@@ -590,10 +651,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       } catch {
         readyCandidatesCount = 0;
       }
+      let initialTab = args.tab || 'vault';
+      if (initialTab === 'inbox' || initialTab === 'timeline') initialTab = 'review';
+      if (initialTab === 'hooks') initialTab = 'settings';
+
       const payload = {
-        initialTab: args.tab || 'vault',
+        initialTab,
         initialFile: args.file || '',
         initialQuery: args.query || '',
+        needsOnboarding: vaultConfig.needsOnboarding,
+        vaultConfig,
         vaultStatus: status.out,
         draftCount: vaultService.listDraftRelPaths().size,
         pendingProposalsCount: props.pendingCount,
@@ -632,9 +699,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     // ---- App-only tools ----
     if (name === 'ui_list_tree') {
+      if (!getVaultRoot()) {
+        return okJson({ tree: [], l0Paths: [], draftCount: 0, needsOnboarding: true });
+      }
       const l0Paths = hooksService.getL0FilePaths();
       const tree = vaultService.listTree({ includeTools: Boolean(args.includeTools), l0Paths });
-      return okJson({ tree, l0Paths, draftCount: vaultService.listDraftRelPaths().size });
+      return okJson({ tree, l0Paths, draftCount: vaultService.listDraftRelPaths().size, needsOnboarding: false });
     }
     if (name === 'ui_read_file') {
       const data = vaultService.readFileForUi(args.relPath);
@@ -748,6 +818,37 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === 'ui_get_sync_state') {
       return okJson(watchService.getSyncState({ activeFileRelPath: args.activeFileRelPath || '' }));
+    }
+    if (name === 'ui_get_memory_graph') {
+      const l0Paths = hooksService.getL0FilePaths();
+      const proposals = proposalsService.listProposals({ status: 'pending' }).items;
+      const graph = await buildMemoryGraph({
+        l0Paths,
+        proposals,
+        includeLegacy: Boolean(args.includeLegacy),
+        maxCommits: Number(args.maxCommits) || 16,
+      });
+      return okJson(graph, `Memory graph built (${graph.stats.totalFiles} files, ${graph.stats.keywords} keywords).`);
+    }
+    if (name === 'ui_get_node_diff') {
+      const diff = await getNodeDiff({
+        relPath: args.relPath,
+        commitHash: args.commitHash || '',
+      });
+      return okJson(diff, `Diff loaded for ${diff.relPath}`);
+    }
+    if (name === 'ui_get_vault_config') {
+      return okJson(getVaultConfig());
+    }
+    if (name === 'ui_init_vault') {
+      const cfg = await scaffoldNewVault(args);
+      watchService.rebindVaultRoot(cfg.vaultPath);
+      return okJson(cfg, `Vault initialized at ${cfg.vaultPath}`);
+    }
+    if (name === 'ui_link_vault') {
+      const cfg = linkExistingVault(args);
+      watchService.rebindVaultRoot(cfg.vaultPath);
+      return okJson(cfg, `Vault linked to ${cfg.vaultPath}`);
     }
 
     return {

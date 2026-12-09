@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { PYTHON_BIN, resolveVaultPath } from './vault_service.mjs';
+import { getVaultRoot } from './vault_config.mjs';
+import { resolveVaultPath } from './vault_service.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -16,9 +17,9 @@ const DEFAULT_L0_PATHS = [
 const DEFAULT_TOKEN_BUDGET = 3000;
 
 const DEFAULT_MCP_NOTE = [
-  '## AGY MCP Vault 入口',
-  '- 读写与检索主库优先调用 `chester-workflow-vault` MCP 工具：`vault_log`（固定写入 `01-Daily/agy/`）、`vault_search`、`vault_read`、`vault_status`、`vault_propose`（向 Memory Vault 审阅队列提交 `00-Core/` / `00-Agents/` 规则变更提案）、`vault_append`、`vault_patch`、`vault_replace`（均在底层走 `_tools/vault_io.py` / `_tools/vault_search.py` 并保留 `flock`）。',
-  '- 不要自动读取 `01-Daily/`、`99-Legacy/` 或 `skills-index.md`；`00-Core/user.md` 仅在涉及个人背景或偏好时按需读取。',
+  '## Memory Vault MCP Entrypoints',
+  '- Prefer `chester-workflow-vault` MCP tools for vault reads/writes: `vault_log` (daily log), `vault_search`, `vault_read`, `vault_status`, `vault_propose` (propose changes to `00-Core/` / `00-Agents/`), `vault_append`, `vault_patch`, `vault_replace`.',
+  '- Do not bulk-read `01-Daily/` or `99-Legacy/`; read `00-Core/user.md` only when personal context is needed.',
 ].join('\n');
 
 const VALID_HOOK_EVENTS = new Set([
@@ -58,16 +59,15 @@ function estimateTokens(chars) {
   return Math.max(1, Math.ceil(chars / 2.2));
 }
 
-async function compilePythonRegex(pattern) {
-  await execFileAsync(PYTHON_BIN, ['-c', 'import re, sys; re.compile(sys.argv[1])', pattern], {
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
-  });
+function compileRegex(pattern) {
+  // Validate regex syntax in JS (throws SyntaxError if invalid)
+  new RegExp(pattern);
 }
 
 function runHookWithStdin(scriptPath, stdinText, envExtra = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(PYTHON_BIN, [scriptPath, '--dry-run'], {
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...envExtra },
+    const child = spawn(process.execPath, [scriptPath, '--dry-run'], {
+      env: { ...process.env, ...envExtra },
     });
     let stdout = '';
     let stderr = '';
@@ -90,8 +90,8 @@ export class HooksService {
     this.auditPath = join(dataDir, 'guard_audit.jsonl');
     this.hooksJsonPath = join(pluginRoot, 'hooks.json');
     this.hooksBackupPath = join(dataDir, 'hooks.json.bak');
-    this.sessionStartScript = join(pluginRoot, 'scripts', 'session_start.py');
-    this.preToolGuardScript = join(pluginRoot, 'scripts', 'pre_tool_guard.py');
+    this.sessionStartScript = join(pluginRoot, 'scripts', 'session_start.mjs');
+    this.preToolGuardScript = join(pluginRoot, 'scripts', 'pre_tool_guard.mjs');
   }
 
   readConfig() {
@@ -152,6 +152,9 @@ export class HooksService {
   getHooksState() {
     const config = this.readConfig();
     const enrichedFiles = config.sessionStart.files.map((item) => {
+      if (!getVaultRoot()) {
+        return { ...item, exists: false, chars: 0, estTokens: 0 };
+      }
       try {
         const { absPath, relPath } = resolveVaultPath(item.path);
         if (existsSync(absPath) && statSync(absPath).isFile()) {
@@ -210,9 +213,9 @@ export class HooksService {
       const matchMode = rule?.matchMode === 'regex' ? 'regex' : 'prefix';
       if (matchMode === 'regex') {
         try {
-          await compilePythonRegex(workspacePattern);
+          compileRegex(workspacePattern);
         } catch (err) {
-          throw new Error(`工作区正则非法 (${workspacePattern}): ${err.stderr || err.message}`);
+          throw new Error(`工作区正则非法 (${workspacePattern}): ${err.message}`);
         }
       }
       const ruleFiles = [];
@@ -239,9 +242,9 @@ export class HooksService {
       const pattern = String(rule?.pattern || '').trim();
       if (!pattern) continue;
       try {
-        await compilePythonRegex(pattern);
+        compileRegex(pattern);
       } catch (err) {
-        throw new Error(`命令正则非法 (${pattern}): ${err.stderr || err.message}`);
+        throw new Error(`命令正则非法 (${pattern}): ${err.message}`);
       }
       cleanPatterns.push({
         id: String(rule?.id || `cmd-${cleanPatterns.length + 1}`),
@@ -312,16 +315,17 @@ export class HooksService {
           }
         }
       }
+      const vaultRoot = getVaultRoot() || '';
       const { stdout, stderr, code } = await execFileAsync(
-        PYTHON_BIN,
+        process.execPath,
         cmdArgs,
-        { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PLUGIN_DATA: dataDirEnv } }
+        { env: { ...process.env, PLUGIN_DATA: dataDirEnv, ...(vaultRoot ? { MEMORY_VAULT_ROOT: vaultRoot } : {}) } }
       ).then(
         (r) => ({ code: 0, stdout: r.stdout, stderr: r.stderr }),
         (e) => ({ code: e.code || 1, stdout: e.stdout || '', stderr: e.stderr || e.message })
       );
       if (code !== 0) {
-        throw new Error(stderr || stdout || 'session_start.py --dry-run failed');
+        throw new Error(stderr || stdout || 'session_start.mjs --dry-run failed');
       }
       return JSON.parse(stdout);
     } finally {
@@ -350,9 +354,13 @@ export class HooksService {
         hookEventName: 'PreToolUse',
         conversationId: 'dry-run',
       });
-      const res = await runHookWithStdin(this.preToolGuardScript, payload, { PLUGIN_DATA: dataDirEnv });
+      const vaultRoot = getVaultRoot() || '';
+      const res = await runHookWithStdin(this.preToolGuardScript, payload, {
+        PLUGIN_DATA: dataDirEnv,
+        ...(vaultRoot ? { MEMORY_VAULT_ROOT: vaultRoot } : {}),
+      });
       if (res.code !== 0) {
-        throw new Error(res.stderr || res.stdout || 'pre_tool_guard.py --dry-run failed');
+        throw new Error(res.stderr || res.stdout || 'pre_tool_guard.mjs --dry-run failed');
       }
       return JSON.parse(res.stdout);
     } finally {
@@ -425,7 +433,7 @@ export class HooksService {
             if (!grp || typeof grp !== 'object') throw new Error(`"${hookName}.${key}" 分组必须是对象`);
             if (grp.matcher !== undefined) {
               try {
-                await compilePythonRegex(String(grp.matcher));
+                compileRegex(String(grp.matcher));
               } catch (err) {
                 throw new Error(`"${hookName}.${key}" matcher 正则无效: ${err.message}`);
               }

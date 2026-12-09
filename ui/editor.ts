@@ -3,7 +3,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
+import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { marked } from 'marked';
 import { ICONS } from './icons.js';
@@ -26,22 +26,14 @@ const editorTheme = EditorView.theme({
     height: '100%',
   },
   '.cm-content': {
-    fontFamily: 'var(--mono)',
-    lineHeight: '1.62',
-    padding: '16px 8px',
-    caretColor: 'var(--fg-1)',
-  },
-  '.cm-gutters': {
-    backgroundColor: 'var(--bg-2)',
-    color: 'var(--fg-3)',
-    borderRight: '1px solid var(--bd-1)',
-    paddingRight: '4px',
+    fontFamily: 'var(--sans)',
+    fontSize: '14.5px',
+    lineHeight: '1.75',
+    padding: '22px 26px',
+    caretColor: 'var(--accent)',
   },
   '.cm-activeLine': {
-    backgroundColor: 'rgba(128, 128, 128, 0.07)',
-  },
-  '.cm-activeLineGutter': {
-    backgroundColor: 'var(--bg-3)',
+    backgroundColor: 'color-mix(in oklab, var(--accent) 5%, transparent)',
   },
   '&.cm-focused': {
     outline: 'none',
@@ -79,7 +71,6 @@ export function createMarkdownEditor(
   const state = EditorState.create({
     doc: '',
     extensions: [
-      lineNumbers(),
       highlightActiveLine(),
       history(),
       search(),

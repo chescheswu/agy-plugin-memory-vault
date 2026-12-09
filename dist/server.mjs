@@ -3907,50 +3907,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative3, options, skipNormalization) {
+    function resolveComponent(base, relative5, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse3(serialize(base, options), options);
-        relative3 = parse3(serialize(relative3, options), options);
+        relative5 = parse3(serialize(relative5, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative3.scheme) {
-        target.scheme = relative3.scheme;
-        target.userinfo = relative3.userinfo;
-        target.host = relative3.host;
-        target.port = relative3.port;
-        target.path = removeDotSegments(relative3.path || "");
-        target.query = relative3.query;
+      if (!options.tolerant && relative5.scheme) {
+        target.scheme = relative5.scheme;
+        target.userinfo = relative5.userinfo;
+        target.host = relative5.host;
+        target.port = relative5.port;
+        target.path = removeDotSegments(relative5.path || "");
+        target.query = relative5.query;
       } else {
-        if (relative3.userinfo !== void 0 || relative3.host !== void 0 || relative3.port !== void 0) {
-          target.userinfo = relative3.userinfo;
-          target.host = relative3.host;
-          target.port = relative3.port;
-          target.path = removeDotSegments(relative3.path || "");
-          target.query = relative3.query;
+        if (relative5.userinfo !== void 0 || relative5.host !== void 0 || relative5.port !== void 0) {
+          target.userinfo = relative5.userinfo;
+          target.host = relative5.host;
+          target.port = relative5.port;
+          target.path = removeDotSegments(relative5.path || "");
+          target.query = relative5.query;
         } else {
-          if (!relative3.path) {
+          if (!relative5.path) {
             target.path = base.path;
-            if (relative3.query !== void 0) {
-              target.query = relative3.query;
+            if (relative5.query !== void 0) {
+              target.query = relative5.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative3.path[0] === "/") {
-              target.path = removeDotSegments(relative3.path);
+            if (relative5.path[0] === "/") {
+              target.path = removeDotSegments(relative5.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative3.path;
+                target.path = "/" + relative5.path;
               } else if (!base.path) {
-                target.path = relative3.path;
+                target.path = relative5.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative3.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative5.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative3.query;
+            target.query = relative5.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3958,7 +3958,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative3.fragment;
+      target.fragment = relative5.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -7252,9 +7252,9 @@ var require_dist = __commonJS({
 });
 
 // server/index.mjs
-import { existsSync as existsSync6, readFileSync as readFileSync6 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { dirname as dirname2, join as join5, resolve as resolve2 } from "node:path";
+import { existsSync as existsSync9, readFileSync as readFileSync9 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname3, join as join8, resolve as resolve2 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v4/core/util.js
@@ -17045,97 +17045,1062 @@ var StdioServerTransport = class {
 };
 
 // server/hooks_service.mjs
-import { execFile as execFile2, spawn } from "node:child_process";
-import { existsSync as existsSync2, mkdirSync as mkdirSync2, mkdtempSync, readFileSync as readFileSync2, renameSync as renameSync2, rmSync, statSync as statSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { execFile as execFile3, spawn } from "node:child_process";
+import { existsSync as existsSync5, mkdirSync as mkdirSync4, mkdtempSync, readFileSync as readFileSync5, renameSync as renameSync4, rmSync, statSync as statSync5, writeFileSync as writeFileSync4 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join2 } from "node:path";
-import { promisify as promisify2 } from "node:util";
+import { join as join5 } from "node:path";
+import { promisify as promisify3 } from "node:util";
 
-// server/vault_service.mjs
+// server/vault_config.mjs
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync
-} from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 var execFileAsync = promisify(execFile);
-function resolveVaultRoot() {
-  const fromEnv = (process.env.VAULT_ROOT || process.env.CHESTER_VAULT_ROOT || "").trim();
-  if (fromEnv) {
-    const expanded = fromEnv.startsWith("~/") ? join(homedir(), fromEnv.slice(2)) : fromEnv;
-    return realpathSync(resolve(expanded));
+var _dataDir = "";
+function initVaultConfigStore(dataDir2) {
+  _dataDir = String(dataDir2 || "").trim() || join(homedir(), ".gemini", "antigravity", "plugin_data", "chester-workflow");
+  try {
+    mkdirSync(_dataDir, { recursive: true });
+  } catch {
   }
-  const dataDir2 = (process.env.PLUGIN_DATA || "").trim();
-  if (dataDir2) {
-    const cfgPath = join(dataDir2, "vault_config.json");
-    if (existsSync(cfgPath)) {
+}
+function getConfigPath() {
+  return join(_dataDir || join(homedir(), ".gemini", "antigravity", "plugin_data", "chester-workflow"), "vault_config.json");
+}
+function expandHome(rawPath) {
+  const s = String(rawPath || "").trim();
+  if (!s) return "";
+  if (s === "~") return homedir();
+  if (s.startsWith("~/")) return join(homedir(), s.slice(2));
+  return s;
+}
+function readStoredConfig() {
+  const p = getConfigPath();
+  if (!existsSync(p)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(p, "utf8"));
+    if (raw && typeof raw === "object") return raw;
+  } catch {
+  }
+  return null;
+}
+function saveVaultConfig(cfg) {
+  mkdirSync(join(_dataDir), { recursive: true });
+  const target = getConfigPath();
+  const tmp = `${target}.tmp`;
+  const payload = {
+    vaultPath: String(cfg.vaultPath || ""),
+    vaultName: String(cfg.vaultName || "Memory Vault"),
+    agents: Array.isArray(cfg.agents) && cfg.agents.length > 0 ? cfg.agents : ["agy"],
+    userProfile: cfg.userProfile && typeof cfg.userProfile === "object" ? cfg.userProfile : {},
+    onboarded: Boolean(cfg.onboarded),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  writeFileSync(tmp, JSON.stringify(payload, null, 2) + "\n", "utf8");
+  renameSync(tmp, target);
+  return payload;
+}
+function isDir(p) {
+  try {
+    return Boolean(p) && existsSync(p) && statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+function getVaultRoot() {
+  const envRoot = expandHome(process.env.MEMORY_VAULT_ROOT || process.env.VAULT_ROOT || "");
+  if (isDir(envRoot)) return realpathSync(envRoot);
+  const stored = readStoredConfig();
+  const storedPath = stored?.vaultPath || stored?.vaultRoot;
+  if (storedPath) {
+    const p = expandHome(storedPath);
+    if (isDir(p)) return realpathSync(p);
+  }
+  return null;
+}
+function getVaultConfig() {
+  const root = getVaultRoot();
+  const stored = readStoredConfig();
+  const suggested = join(homedir(), "Documents", "Memory Vault");
+  const isGitRepo = Boolean(root && isDir(join(root, ".git")));
+  return {
+    ready: root !== null,
+    needsOnboarding: root === null,
+    vaultPath: root || "",
+    vaultName: stored?.vaultName || (root ? basename(root) : "Memory Vault"),
+    agents: Array.isArray(stored?.agents) && stored.agents.length > 0 ? stored.agents : ["agy"],
+    userProfile: stored?.userProfile || {},
+    defaultSuggestedPath: suggested,
+    isGitRepo
+  };
+}
+function writeIfMissing(absPath, content) {
+  if (!existsSync(absPath)) {
+    writeFileSync(absPath, content, "utf8");
+  }
+}
+function ensureVaultSkeleton(root, { agents = ["agy"], userName = "", userRole = "" } = {}) {
+  const cleanAgents = Array.isArray(agents) && agents.length > 0 ? agents : ["agy"];
+  mkdirSync(join(root, "00-Core"), { recursive: true });
+  mkdirSync(join(root, "00-Agents"), { recursive: true });
+  mkdirSync(join(root, "01-Daily"), { recursive: true });
+  mkdirSync(join(root, ".locks"), { recursive: true });
+  writeIfMissing(
+    join(root, ".gitignore"),
+    ".locks/\n.DS_Store\n.trash/\n*.tmp\n"
+  );
+  writeIfMissing(
+    join(root, "00-Core", "agent.md"),
+    `# Agent Operating Guidelines
+
+- Read \`00-Core/protocol.md\` before modifying shared memory.
+- Keep notes concise, structured, and verifiable.
+- Prefer proposing rule changes via \`vault_propose\` rather than silently overwriting core files.
+`
+  );
+  writeIfMissing(
+    join(root, "00-Core", "protocol.md"),
+    `# Memory Vault Protocol
+
+1. **Core Rules (\`00-Core/\`)**: Long-term principles, user preferences, and shared conventions.
+2. **Agent Adapters (\`00-Agents/<agent>/\`)**: Per-assistant instructions and environment notes.
+3. **Daily Memory (\`01-Daily/<agent>/YYYY-MM/YYYY-MM-DD.md\`)**: Append-only session logs with project tags.
+4. **Conventions**: Use \`[[Note Name]]\` wikilinks and \`#tags\` to connect concepts across notes.
+`
+  );
+  const profileLines = ["# User Profile", ""];
+  if (userName) profileLines.push(`- **Name**: ${userName}`);
+  if (userRole) profileLines.push(`- **Focus**: ${userRole}`);
+  if (!userName && !userRole) {
+    profileLines.push("- Add your personal preferences, recurring workflows, and context here.");
+  }
+  writeIfMissing(join(root, "00-Core", "user.md"), profileLines.join("\n") + "\n");
+  const now = /* @__PURE__ */ new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mi = String(now.getMinutes()).padStart(2, "0");
+  for (const ag of cleanAgents) {
+    const safeAg = String(ag).replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!safeAg) continue;
+    mkdirSync(join(root, "00-Agents", safeAg), { recursive: true });
+    writeIfMissing(
+      join(root, "00-Agents", safeAg, "adapter.md"),
+      `# ${safeAg} Adapter
+
+- Log meaningful work sessions to \`01-Daily/${safeAg}/\` via \`vault_log\`.
+- Propose core rule updates via \`vault_propose\`.
+`
+    );
+    const monthDir = join(root, "01-Daily", safeAg, `${yyyy}-${mm}`);
+    mkdirSync(monthDir, { recursive: true });
+    writeIfMissing(
+      join(monthDir, `${yyyy}-${mm}-${dd}.md`),
+      `# ${yyyy}-${mm}-${dd} \xB7 ${safeAg}
+
+## Memory Vault Initialized
+<!-- t ${hh}:${mi} --> <!-- m project=general agent=${safeAg} -->
+- Initialized Memory Vault workspace.
+`
+    );
+  }
+  writeIfMissing(
+    join(root, "Welcome.md"),
+    `# Welcome to Memory Vault
+
+Your local-first, AI-native knowledge & memory workspace is ready.
+
+## Structure
+- [[00-Core/agent]] \u2014 Core operating principles for AI assistants
+- [[00-Core/protocol]] \u2014 How long-term and daily memories are organized
+- [[00-Core/user]] \u2014 Your personal preferences and context
+- \`01-Daily/\` \u2014 Chronological cross-agent session logs
+
+## Tips
+- Press \`\u2318K\` anywhere to search notes or run quick commands.
+- Open **Graph** to watch your memory tree evolve across additions, edits, and deletions.
+- Use **Review** to approve AI-proposed rule updates and inspect daily logs.
+`
+  );
+}
+async function scaffoldNewVault({
+  targetPath,
+  vaultName = "Memory Vault",
+  agents = ["agy"],
+  userName = "",
+  userRole = "",
+  initGit = true
+} = {}) {
+  const expanded = expandHome(targetPath || join(homedir(), "Documents", "Memory Vault"));
+  if (!expanded) throw new Error("Vault path cannot be empty");
+  mkdirSync(expanded, { recursive: true });
+  const realRoot = realpathSync(expanded);
+  ensureVaultSkeleton(realRoot, { agents, userName, userRole });
+  if (initGit && !isDir(join(realRoot, ".git"))) {
+    try {
+      await execFileAsync("git", ["-C", realRoot, "init"]);
+      await execFileAsync("git", ["-C", realRoot, "add", "."]);
+      await execFileAsync("git", ["-C", realRoot, "commit", "-m", "chore: initialize Memory Vault"], {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: userName || "Memory Vault",
+          GIT_AUTHOR_EMAIL: "vault@local",
+          GIT_COMMITTER_NAME: userName || "Memory Vault",
+          GIT_COMMITTER_EMAIL: "vault@local"
+        }
+      });
+    } catch {
+    }
+  }
+  saveVaultConfig({
+    vaultPath: realRoot,
+    vaultName: String(vaultName || basename(realRoot)).trim() || "Memory Vault",
+    agents,
+    userProfile: { userName, userRole },
+    onboarded: true
+  });
+  const hooksCfgPath = join(_dataDir || join(homedir(), ".gemini", "antigravity", "plugin_data", "chester-workflow"), "hooks_config.json");
+  if (!existsSync(hooksCfgPath)) {
+    const primaryAgent = Array.isArray(agents) && agents[0] ? String(agents[0]).replace(/[^a-zA-Z0-9_-]/g, "") : "agy";
+    const initialHooks = {
+      version: 1,
+      sessionStart: {
+        enabled: true,
+        tokenBudget: 3e3,
+        files: [
+          { path: "00-Core/agent.md", enabled: true },
+          { path: "00-Core/protocol.md", enabled: true },
+          { path: `00-Agents/${primaryAgent}/adapter.md`, enabled: true }
+        ],
+        conditionalRules: [],
+        includeMcpNote: true
+      },
+      preToolGuard: {
+        enabled: true,
+        blockVaultDirectWrite: true,
+        blockRm: true,
+        logAudit: true,
+        extraDeniedCmdPatterns: [],
+        extraProtectedPaths: []
+      }
+    };
+    try {
+      mkdirSync(join(_dataDir), { recursive: true });
+      writeFileSync(hooksCfgPath, JSON.stringify(initialHooks, null, 2) + "\n", "utf8");
+    } catch {
+    }
+  }
+  return getVaultConfig();
+}
+function linkExistingVault({
+  targetPath,
+  vaultName = "",
+  agents = ["agy"],
+  addMissingDirs = true
+} = {}) {
+  const expanded = expandHome(targetPath);
+  if (!expanded || !isDir(expanded)) {
+    throw new Error(`Directory does not exist: ${expanded || targetPath}`);
+  }
+  const realRoot = realpathSync(expanded);
+  if (addMissingDirs) {
+    ensureVaultSkeleton(realRoot, { agents });
+  }
+  saveVaultConfig({
+    vaultPath: realRoot,
+    vaultName: String(vaultName || basename(realRoot)).trim() || basename(realRoot),
+    agents,
+    userProfile: {},
+    onboarded: true
+  });
+  return getVaultConfig();
+}
+
+// server/vault_service.mjs
+import { execFile as execFile2 } from "node:child_process";
+import { createHash as createHash2 } from "node:crypto";
+import {
+  existsSync as existsSync4,
+  mkdirSync as mkdirSync3,
+  readdirSync as readdirSync3,
+  readFileSync as readFileSync4,
+  realpathSync as realpathSync2,
+  renameSync as renameSync3,
+  statSync as statSync4,
+  unlinkSync as unlinkSync2,
+  writeFileSync as writeFileSync3
+} from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { basename as basename3, dirname as dirname2, extname, join as join4, relative as relative3, resolve } from "node:path";
+import { promisify as promisify2 } from "node:util";
+
+// server/search_timeline.mjs
+import { existsSync as existsSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, statSync as statSync3 } from "node:fs";
+import { basename as basename2, join as join3, relative as relative2 } from "node:path";
+
+// server/vault_io_node.mjs
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  existsSync as existsSync2,
+  mkdirSync as mkdirSync2,
+  openSync,
+  readdirSync,
+  readFileSync as readFileSync2,
+  renameSync as renameSync2,
+  statSync as statSync2,
+  unlinkSync,
+  writeFileSync as writeFileSync2
+} from "node:fs";
+import { dirname, join as join2, relative } from "node:path";
+function sha256Text(text) {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+function sha16(text) {
+  return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16);
+}
+function sleepMs(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+async function withFileLock(vaultRoot, absPath, fn) {
+  const locksDir = join2(vaultRoot, ".locks");
+  mkdirSync2(locksDir, { recursive: true });
+  const lockFile = join2(locksDir, `${sha16(absPath)}.lock`);
+  const deadline = Date.now() + 5e3;
+  let fd = null;
+  while (fd === null) {
+    try {
+      fd = openSync(lockFile, "wx");
+      writeFileSync2(fd, `${process.pid}
+${Date.now()}
+`);
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
       try {
-        const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
-        if (typeof cfg.vaultRoot === "string" && cfg.vaultRoot.trim()) {
-          return realpathSync(resolve(cfg.vaultRoot.trim()));
+        const st = statSync2(lockFile);
+        if (Date.now() - st.mtimeMs > 3e4) {
+          unlinkSync(lockFile);
+          continue;
         }
       } catch {
       }
+      if (Date.now() > deadline) {
+        throw new Error(`File lock timeout: ${absPath}`);
+      }
+      await sleepMs(40);
     }
   }
-  throw new Error(
-    'VAULT_ROOT is not configured. Set the VAULT_ROOT environment variable, or create ${PLUGIN_DATA}/vault_config.json with {"vaultRoot": "/absolute/path/to/vault"}.'
-  );
+  try {
+    return await fn();
+  } finally {
+    try {
+      closeSync(fd);
+    } catch {
+    }
+    try {
+      unlinkSync(lockFile);
+    } catch {
+    }
+  }
 }
-var VAULT_ROOT = resolveVaultRoot();
-var TOOLS_DIR = join(VAULT_ROOT, "_tools");
-var VAULT_IO = join(TOOLS_DIR, "vault_io.py");
-var VAULT_SEARCH = join(TOOLS_DIR, "vault_search.py");
-var PYTHON_BIN = process.env.PYTHON_BIN || (existsSync("/usr/bin/python3") ? "/usr/bin/python3" : "python3");
+function atomicWrite(absPath, content) {
+  mkdirSync2(dirname(absPath), { recursive: true });
+  const tmp = `${absPath}.tmp.${process.pid}.${Date.now()}`;
+  writeFileSync2(tmp, content, "utf8");
+  renameSync2(tmp, absPath);
+}
+async function ioReplace({ vaultRoot, absPath, content, expectSha256 = "" }) {
+  const text = String(content ?? "");
+  if (!text.trim()) {
+    return { rc: 1, out: "FAIL \u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A\uFF08\u81F3\u5C11\u5305\u542B\u975E\u7A7A\u767D\u5B57\u7B26\uFF09" };
+  }
+  return withFileLock(vaultRoot, absPath, () => {
+    const exists = existsSync2(absPath) && statSync2(absPath).isFile();
+    if (expectSha256) {
+      if (!exists) {
+        return { rc: 1, out: `FAIL SHA \u4E0D\u7B26\uFF1A\u6587\u4EF6\u4E0D\u5B58\u5728 (${absPath})` };
+      }
+      const curSha = sha256Text(readFileSync2(absPath, "utf8"));
+      if (curSha !== expectSha256) {
+        return { rc: 1, out: `FAIL SHA \u4E0D\u7B26\uFF1A\u671F\u671B ${expectSha256.slice(0, 12)}\uFF0C\u5B9E\u9645 ${curSha.slice(0, 12)}` };
+      }
+    }
+    const finalContent = text.endsWith("\n") ? text : `${text}
+`;
+    atomicWrite(absPath, finalContent);
+    const newSha = sha256Text(finalContent);
+    return { rc: 0, out: `OK replace ${relative(vaultRoot, absPath)} (sha256=${newSha.slice(0, 12)})` };
+  });
+}
+async function ioAppend({ vaultRoot, absPath, content, expectSha256 = "" }) {
+  const chunk = String(content ?? "");
+  if (!chunk.trim()) {
+    return { rc: 1, out: "FAIL \u8FFD\u52A0\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A" };
+  }
+  return withFileLock(vaultRoot, absPath, () => {
+    const exists = existsSync2(absPath) && statSync2(absPath).isFile();
+    const curText = exists ? readFileSync2(absPath, "utf8") : "";
+    if (expectSha256 && sha256Text(curText) !== expectSha256) {
+      return { rc: 1, out: "FAIL SHA \u4E0D\u7B26\uFF1A\u76EE\u6807\u6587\u4EF6\u5DF2\u88AB\u4FEE\u6539" };
+    }
+    const sep = !curText || curText.endsWith("\n") ? "" : "\n";
+    const nextText = `${curText}${sep}${chunk}${chunk.endsWith("\n") ? "" : "\n"}`;
+    atomicWrite(absPath, nextText);
+    return { rc: 0, out: `OK append ${relative(vaultRoot, absPath)}` };
+  });
+}
+async function ioPatch({ vaultRoot, absPath, find, replace, expectSha256 = "", all = false }) {
+  const needle = String(find ?? "");
+  if (!needle) return { rc: 1, out: "FAIL find \u7247\u6BB5\u4E0D\u80FD\u4E3A\u7A7A" };
+  return withFileLock(vaultRoot, absPath, () => {
+    if (!existsSync2(absPath) || !statSync2(absPath).isFile()) {
+      return { rc: 1, out: `FAIL \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${absPath}` };
+    }
+    const curText = readFileSync2(absPath, "utf8");
+    if (expectSha256 && sha256Text(curText) !== expectSha256) {
+      return { rc: 1, out: "FAIL SHA \u4E0D\u7B26\uFF1A\u76EE\u6807\u6587\u4EF6\u5DF2\u88AB\u4FEE\u6539" };
+    }
+    const idx = curText.indexOf(needle);
+    if (idx === -1) {
+      return { rc: 1, out: "FAIL \u672A\u627E\u5230\u5339\u914D\u7684 find \u7247\u6BB5" };
+    }
+    if (!all && curText.indexOf(needle, idx + needle.length) !== -1) {
+      return { rc: 1, out: "FAIL find \u7247\u6BB5\u5728\u6587\u4EF6\u4E2D\u51FA\u73B0\u591A\u5904\uFF0C\u8BF7\u63D0\u4F9B\u66F4\u7CBE\u786E\u4E0A\u4E0B\u6587\u6216\u8BBE\u7F6E all=true" };
+    }
+    const rep = String(replace ?? "");
+    const nextText = all ? curText.split(needle).join(rep) : curText.replace(needle, rep);
+    atomicWrite(absPath, nextText);
+    return { rc: 0, out: `OK patch ${relative(vaultRoot, absPath)}` };
+  });
+}
+async function ioDailyLog({ vaultRoot, agent = "agy", project = "general", title, body, date: date3, time: time3, dryRun = false }) {
+  const cleanTitle = String(title || "").trim();
+  const cleanBody = String(body || "").trim();
+  if (!cleanTitle) return { rc: 1, out: "FAIL title \u4E0D\u80FD\u4E3A\u7A7A" };
+  if (!cleanBody) return { rc: 1, out: "FAIL body \u4E0D\u80FD\u4E3A\u7A7A" };
+  const now = /* @__PURE__ */ new Date();
+  const cleanDate = date3 && /^\d{4}-\d{2}-\d{2}$/.test(date3) ? date3 : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const cleanTime = time3 && /^\d{1,2}:\d{2}$/.test(time3) ? time3 : `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const month = cleanDate.slice(0, 7);
+  const safeAgent = String(agent || "agy").replace(/[^a-zA-Z0-9_-]/g, "") || "agy";
+  const safeProj = String(project || "general").trim() || "general";
+  const absPath = join2(vaultRoot, "01-Daily", safeAgent, month, `${cleanDate}.md`);
+  const block = `## ${cleanTitle}
+<!-- t ${cleanTime} --> <!-- m project=${safeProj} agent=${safeAgent} -->
+${cleanBody}
+`;
+  if (dryRun) {
+    return { rc: 0, out: `DRY-RUN ${absPath}
+${block}` };
+  }
+  return withFileLock(vaultRoot, absPath, () => {
+    const exists = existsSync2(absPath) && statSync2(absPath).isFile();
+    const cur = exists ? readFileSync2(absPath, "utf8") : `# ${cleanDate} \xB7 ${safeAgent}
+
+`;
+    const sep = cur.endsWith("\n\n") ? "" : cur.endsWith("\n") ? "\n" : "\n\n";
+    atomicWrite(absPath, `${cur}${sep}${block}`);
+    return { rc: 0, out: `OK log ${absPath}  ## ${cleanTitle}` };
+  });
+}
+function ioStatus({ vaultRoot }) {
+  const zones = { core: 0, agents: 0, daily: 0, legacy: 0, other: 0 };
+  const walk = (absDir, relDir) => {
+    let entries = [];
+    try {
+      entries = readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (ent.name.startsWith(".") || ent.name === "_tools") continue;
+      const r = relDir ? `${relDir}/${ent.name}` : ent.name;
+      const a = join2(absDir, ent.name);
+      if (ent.isDirectory()) walk(a, r);
+      else if (ent.isFile() && ent.name.endsWith(".md")) {
+        if (r.startsWith("00-Core/")) zones.core += 1;
+        else if (r.startsWith("00-Agents/")) zones.agents += 1;
+        else if (r.startsWith("01-Daily/")) zones.daily += 1;
+        else if (r.startsWith("99-Legacy/")) zones.legacy += 1;
+        else zones.other += 1;
+      }
+    }
+  };
+  walk(vaultRoot, "");
+  const total = zones.core + zones.agents + zones.daily + zones.legacy + zones.other;
+  return {
+    rc: 0,
+    out: [
+      `Vault: ${vaultRoot}`,
+      `Total Markdown files: ${total} (Core: ${zones.core}, Agents: ${zones.agents}, Daily: ${zones.daily}, Legacy: ${zones.legacy}, Other: ${zones.other})`
+    ].join("\n")
+  };
+}
+function ioReadSection({ absPath, section = "", limit = 3e3 }) {
+  if (!existsSync2(absPath) || !statSync2(absPath).isFile()) {
+    return { rc: 1, out: `FAIL \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${absPath}` };
+  }
+  const text = readFileSync2(absPath, "utf8");
+  const cap = Math.max(200, Math.min(Number(limit) || 3e3, 12e3));
+  if (!section || !section.trim()) {
+    return { rc: 0, out: text.slice(0, cap) };
+  }
+  const needle = section.trim().toLowerCase();
+  const lines = text.split("\n");
+  let start = -1;
+  let startLevel = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = lines[i].match(/^(#{1,6})\s+(.+)$/);
+    if (m && m[2].toLowerCase().includes(needle)) {
+      start = i;
+      startLevel = m[1].length;
+      break;
+    }
+  }
+  if (start === -1) {
+    return { rc: 0, out: text.slice(0, cap) };
+  }
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const m = lines[i].match(/^(#{1,6})\s+/);
+    if (m && m[1].length <= startLevel) {
+      end = i;
+      break;
+    }
+  }
+  return { rc: 0, out: lines.slice(start, end).join("\n").slice(0, cap) };
+}
+function getLedgerPath(vaultRoot, dataDir2) {
+  const legacyPath = join2(vaultRoot, "_tools", "state", "ledger.json");
+  if (existsSync2(legacyPath)) return legacyPath;
+  return join2(dataDir2, "ledger.json");
+}
+function readLedger(vaultRoot, dataDir2) {
+  const p = getLedgerPath(vaultRoot, dataDir2);
+  if (!existsSync2(p)) return { candidates: {} };
+  try {
+    const raw = JSON.parse(readFileSync2(p, "utf8"));
+    if (raw && typeof raw === "object") return raw;
+  } catch {
+  }
+  return { candidates: {} };
+}
+function ioAuditInbox({ vaultRoot, dataDir: dataDir2, days = 14 }) {
+  const ledgerRaw = readLedger(vaultRoot, dataDir2);
+  const candidatesObj = ledgerRaw.candidates && typeof ledgerRaw.candidates === "object" ? ledgerRaw.candidates : {};
+  const rowMap = /* @__PURE__ */ new Map();
+  for (const [key, val] of Object.entries(candidatesObj)) {
+    rowMap.set(key, {
+      key,
+      source: "ledger",
+      first_seen: val?.first_seen || "",
+      last_seen: val?.last_seen || "",
+      count: Number(val?.count || 1),
+      span_days: Number(val?.span_days || 1),
+      ready: Boolean(val?.ready),
+      closed_week: val?.closed_week || "",
+      sessions: Array.isArray(val?.sessions) ? val.sessions : [],
+      notes: Array.isArray(val?.notes) ? val.notes : [],
+      dispositions: Array.isArray(val?.dispositions) ? val.dispositions : []
+    });
+  }
+  const cutoff = new Date(Date.now() - Math.max(1, Number(days) || 14) * 864e5).toISOString().slice(0, 10);
+  const evidenceItems = [];
+  const mined = /* @__PURE__ */ new Map();
+  const signalRe = /TODO|FIXME|踩坑|坑|教训|注意|规则|规范|约定|红线|pitfall|lesson|rule|always|never|prefer/i;
+  const recordMined = (key, dateStr, relPath, lineNum, heading) => {
+    if (!key) return;
+    if (!mined.has(key)) {
+      mined.set(key, { days: /* @__PURE__ */ new Set(), notes: [], count: 0 });
+    }
+    const entry = mined.get(key);
+    entry.count += 1;
+    if (dateStr) entry.days.add(dateStr);
+    if (entry.notes.length < 10) {
+      entry.notes.push({ date: dateStr || "", relPath, line: lineNum, note: heading });
+    }
+  };
+  const dailyRoot = join2(vaultRoot, "01-Daily");
+  if (existsSync2(dailyRoot)) {
+    const walkDaily = (dir) => {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        if (ent.name.startsWith(".")) continue;
+        const full = join2(dir, ent.name);
+        if (ent.isDirectory()) walkDaily(full);
+        else if (ent.isFile() && ent.name.endsWith(".md")) {
+          const datePart = ent.name.slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(datePart) && datePart < cutoff) continue;
+          const relPath = relative(vaultRoot, full).replace(/\\/g, "/");
+          const lines = readFileSync2(full, "utf8").split("\n");
+          const sections = [];
+          let cur = null;
+          for (let i = 0; i < lines.length; i += 1) {
+            const m = lines[i].match(/^##\s+(.+)$/);
+            if (m) {
+              if (cur) sections.push(cur);
+              cur = { heading: m[1].trim(), line: i + 1, bodyLines: [] };
+            } else if (cur) {
+              cur.bodyLines.push(lines[i]);
+            }
+          }
+          if (cur) sections.push(cur);
+          for (const sec of sections) {
+            const bodyText = sec.bodyLines.join("\n");
+            const fullSec = `${sec.heading}
+${bodyText}`;
+            const markers = [];
+            const isSignal = signalRe.test(fullSec);
+            if (isSignal) markers.push("signal");
+            const projM = fullSec.match(/project=([^\s]+)/);
+            const proj = projM ? projM[1].trim() : "";
+            if (proj) markers.push(proj);
+            if (proj && proj.toLowerCase() !== "general") {
+              recordMined(`project:${proj}`, datePart, relPath, sec.line, sec.heading);
+            }
+            if (isSignal) {
+              const sigKey = proj && proj.toLowerCase() !== "general" ? `signal:${proj}` : `signal:${sec.heading.slice(0, 28)}`;
+              recordMined(sigKey, datePart, relPath, sec.line, sec.heading);
+            }
+            let inFence = false;
+            for (const bl of sec.bodyLines) {
+              if (/^\s*```/.test(bl)) {
+                inFence = !inFence;
+                continue;
+              }
+              if (inFence || /^\s*#/.test(bl)) continue;
+              const htRe = /(?:^|[\s(])#([A-Za-z0-9_\u4e00-\u9fa5-]{2,24})/g;
+              let hm;
+              while ((hm = htRe.exec(bl)) !== null) {
+                recordMined(`tag:${hm[1]}`, datePart, relPath, sec.line, sec.heading);
+              }
+            }
+            if (markers.length > 0 && evidenceItems.length < 60) {
+              evidenceItems.push({
+                date: datePart,
+                week: "",
+                relPath,
+                line: sec.line,
+                section: sec.heading,
+                markers,
+                chars: bodyText.trim().length,
+                excerpt: bodyText.replace(/<!--[\s\S]*?-->/g, "").trim().slice(0, 220)
+              });
+            }
+          }
+        }
+      }
+    };
+    walkDaily(dailyRoot);
+  }
+  for (const [key, m] of mined.entries()) {
+    const sortedDays = Array.from(m.days).filter(Boolean).sort();
+    const firstSeen = sortedDays[0] || "";
+    const lastSeen = sortedDays[sortedDays.length - 1] || "";
+    const spanDays = firstSeen && lastSeen ? Math.max(1, Math.round((new Date(lastSeen).getTime() - new Date(firstSeen).getTime()) / 864e5) + 1) : 1;
+    const autoReady = sortedDays.length >= 2 || m.count >= 3;
+    if (rowMap.has(key)) {
+      const existing = rowMap.get(key);
+      if (!existing.closed_week && !existing.dispositions.some((d) => d.state === "deferred")) {
+        existing.ready = existing.ready || autoReady;
+      }
+      existing.count = Math.max(existing.count, m.count);
+      if (m.notes.length > 0 && existing.notes.length === 0) {
+        existing.notes = m.notes;
+      }
+    } else {
+      rowMap.set(key, {
+        key,
+        source: "auto",
+        first_seen: firstSeen,
+        last_seen: lastSeen,
+        count: m.count,
+        span_days: spanDays,
+        ready: autoReady,
+        closed_week: "",
+        sessions: sortedDays,
+        notes: m.notes.sort((a, b) => b.date.localeCompare(a.date)),
+        dispositions: []
+      });
+    }
+  }
+  const rows = Array.from(rowMap.values()).sort((a, b) => {
+    if (Boolean(b.ready) !== Boolean(a.ready)) return Number(b.ready) - Number(a.ready);
+    const aClosed = Boolean(a.closed_week);
+    const bClosed = Boolean(b.closed_week);
+    if (aClosed !== bClosed) return Number(aClosed) - Number(bClosed);
+    if (b.count !== a.count) return b.count - a.count;
+    return String(b.last_seen || "").localeCompare(String(a.last_seen || ""));
+  });
+  evidenceItems.sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    ledger: { rows },
+    evidence: { items: evidenceItems }
+  };
+}
+function ioDisposeCandidate({ vaultRoot, dataDir: dataDir2, key, state, week, note = "" }) {
+  const p = getLedgerPath(vaultRoot, dataDir2);
+  const ledger = readLedger(vaultRoot, dataDir2);
+  if (!ledger.candidates || typeof ledger.candidates !== "object") ledger.candidates = {};
+  const row = ledger.candidates[key] || { key, count: 1, span_days: 1, notes: [], dispositions: [] };
+  if (!Array.isArray(row.dispositions)) row.dispositions = [];
+  row.dispositions.push({
+    week,
+    state,
+    date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+    note: String(note || "").trim()
+  });
+  if (state === "closed") {
+    row.closed_week = week;
+    row.ready = false;
+  } else if (state === "deferred") {
+    row.ready = false;
+  }
+  ledger.candidates[key] = row;
+  atomicWrite(p, JSON.stringify(ledger, null, 2) + "\n");
+  return { ok: true, key, state, week };
+}
+
+// server/search_timeline.mjs
+var PROTOCOL_PROJECTS = ["general", "workflow"];
+var IGNORE_DIRS = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", "__pycache__", "_tools"]);
+var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+var MAX_READ_CHARS = 2e5;
+function parseFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m) return {};
+  const meta2 = {};
+  for (const line of m[1].split("\n")) {
+    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (kv) meta2[kv[1]] = kv[2].trim();
+  }
+  return meta2;
+}
+function parseMetaComment(snippet) {
+  const meta2 = {};
+  const m = snippet.match(/<!--\s*m\s+(.*?)-->/);
+  if (!m) return meta2;
+  const kvRe = /([A-Za-z_][\w-]*)=([^\s]+)/g;
+  let match;
+  while ((match = kvRe.exec(m[1])) !== null) {
+    meta2[match[1]] = match[2];
+  }
+  return meta2;
+}
+function parseTimeComment(snippet) {
+  const m = snippet.match(/<!--\s*t\s+(\d{1,2}:\d{2})\s*-->/);
+  return m ? m[1].padStart(5, "0") : "";
+}
+function makeSnippet(text, terms) {
+  const lines = text.split("\n");
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("<!--") || trimmed === "---") continue;
+    const lower = trimmed.toLowerCase();
+    if (terms.length === 0 || terms.some((t) => lower.includes(t))) {
+      return trimmed.length > 140 ? `${trimmed.slice(0, 140)}\u2026` : trimmed;
+    }
+  }
+  return "";
+}
+function splitSectionsWithLine(text, fallbackTitle) {
+  const lines = text.split("\n");
+  const sections = [];
+  let curTitle = null;
+  let curStartLine = 1;
+  let buf = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^##\s+/.test(line)) {
+      if (curTitle !== null) {
+        sections.push({ title: curTitle, line: curStartLine, body: buf.join("\n") });
+      }
+      curTitle = line.replace(/^##\s+/, "").trim();
+      curStartLine = i + 1;
+      buf = [];
+    } else if (curTitle !== null) {
+      buf.push(line);
+    }
+  }
+  if (curTitle !== null) {
+    sections.push({ title: curTitle, line: curStartLine, body: buf.join("\n") });
+  }
+  if (sections.length > 0) return sections;
+  const h1 = text.match(/^#\s+(.+?)\s*$/m);
+  return [{ title: h1 ? h1[1].trim() : fallbackTitle, line: 1, body: text }];
+}
+function collectMarkdownFiles(scope) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) return [];
+  const results = [];
+  const walk = (absDir, relDir, defaultAgent, defaultScope) => {
+    if (!existsSync3(absDir)) return;
+    for (const ent of readdirSync2(absDir, { withFileTypes: true })) {
+      if (ent.name.startsWith(".") || IGNORE_DIRS.has(ent.name)) continue;
+      const r = relDir ? `${relDir}/${ent.name}` : ent.name;
+      const a = join3(absDir, ent.name);
+      if (ent.isDirectory()) {
+        walk(a, r, defaultAgent, defaultScope);
+      } else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md")) {
+        let agent = defaultAgent;
+        let date3 = "";
+        if (r.startsWith("01-Daily/")) {
+          const parts = r.split("/");
+          if (parts.length >= 4) {
+            agent = parts[1];
+            const stem = basename2(ent.name, ".md");
+            if (DATE_RE.test(stem)) date3 = stem;
+          }
+        } else if (r.startsWith("99-Legacy/03-Daily/")) {
+          const stem = basename2(ent.name, ".md");
+          if (DATE_RE.test(stem)) date3 = stem;
+          else if (DATE_RE.test(basename2(relDir))) date3 = basename2(relDir);
+        }
+        results.push({ absPath: a, relPath: r, agent, date: date3, bucket: defaultScope });
+      }
+    }
+  };
+  if (scope === "all" || scope === "daily") {
+    walk(join3(vaultRoot, "01-Daily"), "01-Daily", "agy", "daily");
+  }
+  if (scope === "all" || scope === "core_reviews") {
+    walk(join3(vaultRoot, "00-Core"), "00-Core", "core", "core_reviews");
+    walk(join3(vaultRoot, "00-Agents"), "00-Agents", "core", "core_reviews");
+    walk(join3(vaultRoot, "02-Reviews"), "02-Reviews", "review", "core_reviews");
+    for (const rootDoc of ["Welcome.md", "README.md"]) {
+      const p = join3(vaultRoot, rootDoc);
+      if (existsSync3(p)) {
+        results.push({ absPath: p, relPath: rootDoc, agent: "core", date: "", bucket: "core_reviews" });
+      }
+    }
+  }
+  if (scope === "all" || scope === "legacy") {
+    walk(join3(vaultRoot, "99-Legacy"), "99-Legacy", "legacy", "legacy");
+  }
+  return results;
+}
+function cutoffDate(days) {
+  const n = Number(days);
+  if (!n || n <= 0) return "";
+  const d = /* @__PURE__ */ new Date();
+  d.setDate(d.getDate() - (n - 1));
+  return d.toISOString().slice(0, 10);
+}
+function searchVault({ query = "", scope = "all", agent = "all", project = "", days = 0, limit = 80 } = {}) {
+  const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const minDate = cutoffDate(days);
+  const projFilter = String(project || "").trim().toLowerCase();
+  const files = collectMarkdownFiles(scope);
+  const hits = [];
+  for (const f of files) {
+    if (agent !== "all" && f.agent !== agent) continue;
+    let text;
+    try {
+      text = readFileSync3(f.absPath, "utf8").slice(0, MAX_READ_CHARS);
+    } catch {
+      continue;
+    }
+    const fm = parseFrontmatter(text.slice(0, 4e3));
+    let fileDate = f.date;
+    if (!fileDate) {
+      const cand = (fm.updated || fm.date || "").slice(0, 10);
+      if (DATE_RE.test(cand)) fileDate = cand;
+      else {
+        try {
+          fileDate = new Date(statSync3(f.absPath).mtimeMs).toISOString().slice(0, 10);
+        } catch {
+          fileDate = "0000-00-00";
+        }
+      }
+    }
+    if (minDate && fileDate < minDate) continue;
+    const secs = splitSectionsWithLine(text, basename2(f.relPath, ".md"));
+    for (const sec of secs) {
+      const mMeta = parseMetaComment(sec.body.slice(0, 400));
+      const secProj = mMeta.project || fm.project || "-";
+      if (projFilter && !secProj.toLowerCase().includes(projFilter)) continue;
+      const haystack = `${f.relPath}
+${sec.title}
+${sec.body}`.toLowerCase();
+      if (terms.length > 0 && !terms.every((t) => haystack.includes(t))) continue;
+      const time3 = parseTimeComment(sec.body.slice(0, 400));
+      hits.push({
+        date: fileDate,
+        time: time3,
+        agent: f.agent,
+        project: secProj,
+        relPath: f.relPath,
+        title: sec.title,
+        line: sec.line,
+        snippet: makeSnippet(sec.body, terms) || "-"
+      });
+    }
+  }
+  hits.sort((a, b) => {
+    const da = `${a.date} ${a.time || "00:00"}`;
+    const db = `${b.date} ${b.time || "00:00"}`;
+    return db.localeCompare(da) || a.relPath.localeCompare(b.relPath);
+  });
+  const cap = Math.max(1, Math.min(Number(limit) || 80, 300));
+  return {
+    total: hits.length,
+    truncated: hits.length > cap,
+    items: hits.slice(0, cap)
+  };
+}
+function getDailyTimeline({ agent = "all", project = "", days = 30, limit = 100 } = {}) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) {
+    return {
+      total: 0,
+      agentCounts: { agy: 0, workbuddy: 0, codebuddy: 0 },
+      availableProjects: [...PROTOCOL_PROJECTS],
+      items: []
+    };
+  }
+  const dailyRoot = join3(vaultRoot, "01-Daily");
+  const minDate = cutoffDate(days);
+  const projFilter = String(project || "").trim().toLowerCase();
+  const entries = [];
+  const discoveredProjects = new Set(PROTOCOL_PROJECTS);
+  const agentCounts = { agy: 0, workbuddy: 0, codebuddy: 0 };
+  if (existsSync3(dailyRoot)) {
+    for (const agentDir of readdirSync2(dailyRoot, { withFileTypes: true })) {
+      if (!agentDir.isDirectory()) continue;
+      const ag = agentDir.name;
+      const agPath = join3(dailyRoot, ag);
+      for (const monthDir of readdirSync2(agPath, { withFileTypes: true })) {
+        if (!monthDir.isDirectory() || !/^\d{4}-\d{2}$/.test(monthDir.name)) continue;
+        const mPath = join3(agPath, monthDir.name);
+        for (const f of readdirSync2(mPath, { withFileTypes: true })) {
+          if (!f.isFile() || !f.name.endsWith(".md")) continue;
+          const date3 = basename2(f.name, ".md");
+          if (!DATE_RE.test(date3)) continue;
+          if (minDate && date3 < minDate) continue;
+          const absPath = join3(mPath, f.name);
+          const relPath = relative2(vaultRoot, absPath).replace(/\\/g, "/");
+          let text;
+          try {
+            text = readFileSync3(absPath, "utf8").slice(0, MAX_READ_CHARS);
+          } catch {
+            continue;
+          }
+          const fm = parseFrontmatter(text.slice(0, 2e3));
+          const secs = splitSectionsWithLine(text, date3);
+          for (const sec of secs) {
+            const mMeta = parseMetaComment(sec.body.slice(0, 400));
+            const time3 = parseTimeComment(sec.body.slice(0, 400));
+            const proj = mMeta.project || fm.project || "general";
+            if (proj && proj !== "-") discoveredProjects.add(proj);
+            if (agent !== "all" && ag !== agent) continue;
+            if (projFilter && !proj.toLowerCase().includes(projFilter)) continue;
+            if (ag in agentCounts) agentCounts[ag] += 1;
+            const cleanBody = sec.body.replace(/<!--[\s\S]*?-->/g, "").trim();
+            const excerpt = makeSnippet(cleanBody, []) || "(\u65E0\u6B63\u6587)";
+            entries.push({
+              date: date3,
+              time: time3,
+              agent: ag,
+              project: proj,
+              title: sec.title,
+              relPath,
+              line: sec.line,
+              excerpt,
+              body: cleanBody.length > 2400 ? `${cleanBody.slice(0, 2400)}
+\u2026[\u5DF2\u622A\u65AD\uFF0C\u70B9\u6253\u5F00\u67E5\u770B\u5168\u6587]` : cleanBody
+            });
+          }
+        }
+      }
+    }
+  }
+  entries.sort((a, b) => {
+    const ka = `${a.date} ${a.time || "00:00"}`;
+    const kb = `${b.date} ${b.time || "00:00"}`;
+    return kb.localeCompare(ka) || a.agent.localeCompare(b.agent);
+  });
+  const cap = Math.max(1, Math.min(Number(limit) || 100, 250));
+  return {
+    total: entries.length,
+    truncated: entries.length > cap,
+    agentCounts,
+    availableProjects: Array.from(discoveredProjects),
+    items: entries.slice(0, cap)
+  };
+}
+async function quickLogDaily({ agent = "agy", project = "general", title, body, date: date3, time: time3, dryRun = false }) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) throw new Error("Vault not initialized");
+  const cleanAgent = String(agent || "agy").trim();
+  if (!/^[a-zA-Z0-9_-]+$/.test(cleanAgent)) {
+    throw new Error(`\u4E0D\u652F\u6301\u7684 agent\uFF1A${agent}`);
+  }
+  if (!String(title || "").trim()) throw new Error("\u4E3B\u9898\u6807\u9898\u4E0D\u80FD\u4E3A\u7A7A");
+  if (!String(body || "").trim()) throw new Error("\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A");
+  const { rc, out } = await ioDailyLog({
+    vaultRoot,
+    agent: cleanAgent,
+    project: String(project || "general"),
+    title: String(title),
+    body: String(body),
+    date: date3 ? String(date3) : "",
+    time: time3 ? String(time3) : "",
+    dryRun: Boolean(dryRun)
+  });
+  return { ok: rc === 0, dryRun: Boolean(dryRun), message: out };
+}
+
+// server/vault_service.mjs
+var execFileAsync2 = promisify2(execFile2);
 var TRASH_BIN = "/usr/bin/trash";
+function requireVaultRoot() {
+  const root = getVaultRoot();
+  if (!root) {
+    throw new Error("Memory Vault \u5C1A\u672A\u521D\u59CB\u5316\uFF0C\u8BF7\u5148\u5B8C\u6210\u5F15\u5BFC\u5EFA\u5E93\u6216\u5173\u8054\u5DF2\u6709\u76EE\u5F55\u3002");
+  }
+  return root;
+}
 var FORBIDDEN_TOP = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", ".DS_Store", "__pycache__"]);
 var INVALID_NAME_RE = /[\\/\0\r\n]|^\.\.?$/;
 function isHiddenOrForbidden(name) {
   return !name || name.startsWith(".") || FORBIDDEN_TOP.has(name);
 }
-function sha256Text(text) {
-  return createHash("sha256").update(text, "utf8").digest("hex");
+function sha256Text2(text) {
+  return createHash2("sha256").update(text, "utf8").digest("hex");
 }
 function sha256File(absPath) {
-  return createHash("sha256").update(readFileSync(absPath)).digest("hex");
+  return createHash2("sha256").update(readFileSync4(absPath)).digest("hex");
 }
-function sha16(str) {
-  return createHash("sha1").update(str, "utf8").digest("hex").slice(0, 16);
+function sha162(str) {
+  return createHash2("sha1").update(str, "utf8").digest("hex").slice(0, 16);
 }
 function resolveWithExistingAncestor(targetPath) {
   const abs = resolve(targetPath);
-  if (existsSync(abs)) {
-    return realpathSync(abs);
+  if (existsSync4(abs)) {
+    return realpathSync2(abs);
   }
   const missing = [];
   let cur = abs;
-  while (!existsSync(cur)) {
-    const parent = dirname(cur);
+  while (!existsSync4(cur)) {
+    const parent = dirname2(cur);
     if (parent === cur) break;
-    missing.unshift(basename(cur));
+    missing.unshift(basename3(cur));
     cur = parent;
   }
-  const realBase = existsSync(cur) ? realpathSync(cur) : cur;
-  return join(realBase, ...missing);
+  const realBase = existsSync4(cur) ? realpathSync2(cur) : cur;
+  return join4(realBase, ...missing);
 }
 function resolveVaultPath(rawPath) {
   if (!rawPath || typeof rawPath !== "string") {
     throw new Error("\u8DEF\u5F84\u4E0D\u80FD\u4E3A\u7A7A");
   }
-  const expanded = rawPath.startsWith("~/") ? join(homedir(), rawPath.slice(2)) : rawPath;
-  const candidate = expanded.startsWith("/") ? expanded : join(VAULT_ROOT, expanded);
+  const vaultRoot = requireVaultRoot();
+  const expanded = rawPath.startsWith("~/") ? join4(homedir2(), rawPath.slice(2)) : rawPath;
+  const candidate = expanded.startsWith("/") ? expanded : join4(vaultRoot, expanded);
   const resolved = resolveWithExistingAncestor(candidate);
-  const rel = relative(VAULT_ROOT, resolved);
+  const rel = relative3(vaultRoot, resolved);
   if (rel.startsWith("..") || rel === ".." || resolved === "..") {
     throw new Error(`\u8DEF\u5F84\u4E0D\u5728\u4E3B\u5E93\u5185\uFF1A${resolved}`);
   }
@@ -17165,24 +18130,6 @@ function classifyPath(relPath) {
     notice = "\u6B64\u76EE\u5F55\u4E3A WorkBuddy \u65E5\u62A5\u8BC1\u636E\u533A\uFF08Agent \u4FA7\u53EA\u8BFB\uFF09\uFF0C\u4F60\u672C\u4EBA\u53EF\u76F4\u63A5\u4FEE\u8BA2\u3002";
   }
   return { zone, isForbidden, defaultReadOnly, agentReadOnly, notice };
-}
-async function runPythonScript(scriptPath, args = []) {
-  try {
-    const { stdout, stderr } = await execFileAsync(PYTHON_BIN, [scriptPath, ...args], {
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-      maxBuffer: 10 * 1024 * 1024
-    });
-    const out = [stdout?.trim(), stderr?.trim()].filter(Boolean).join("\n");
-    return { rc: 0, out: out || "OK" };
-  } catch (err) {
-    const out = [err.stdout?.toString().trim(), err.stderr?.toString().trim(), err.message].filter(Boolean).join("\n");
-    return { rc: typeof err.code === "number" ? err.code : 1, out: out || "FAIL" };
-  }
-}
-function writeTempMarkdown(content) {
-  const p = join(tmpdir(), `mv-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.md`);
-  writeFileSync(p, content, "utf8");
-  return p;
 }
 function extractFrontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
@@ -17217,16 +18164,16 @@ function extractOutline(text) {
 var VaultService = class {
   constructor(dataDir2) {
     this.dataDir = dataDir2;
-    this.draftsDir = join(dataDir2, "drafts");
+    this.draftsDir = join4(dataDir2, "drafts");
   }
   _draftPath(relPath) {
-    return join(this.draftsDir, `${sha16(relPath)}.json`);
+    return join4(this.draftsDir, `${sha162(relPath)}.json`);
   }
   getDraft(relPath) {
     const p = this._draftPath(relPath);
-    if (!existsSync(p)) return null;
+    if (!existsSync4(p)) return null;
     try {
-      const data = JSON.parse(readFileSync(p, "utf8"));
+      const data = JSON.parse(readFileSync4(p, "utf8"));
       if (data && data.relPath === relPath && typeof data.content === "string") {
         return data;
       }
@@ -17239,7 +18186,7 @@ var VaultService = class {
     const { relPath: normRel } = resolveVaultPath(relPath);
     const info = classifyPath(normRel);
     if (info.isForbidden) throw new Error("\u7981\u6B62\u4E3A\u7CFB\u7EDF\u76EE\u5F55\u4FDD\u5B58\u8349\u7A3F");
-    mkdirSync(this.draftsDir, { recursive: true });
+    mkdirSync3(this.draftsDir, { recursive: true });
     const payload = {
       relPath: normRel,
       content: String(content ?? ""),
@@ -17247,25 +18194,25 @@ var VaultService = class {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     const tmp = `${this._draftPath(normRel)}.tmp`;
-    writeFileSync(tmp, JSON.stringify(payload), "utf8");
-    renameSync(tmp, this._draftPath(normRel));
+    writeFileSync3(tmp, JSON.stringify(payload), "utf8");
+    renameSync3(tmp, this._draftPath(normRel));
     return payload;
   }
   discardDraft(relPath) {
     const { relPath: normRel } = resolveVaultPath(relPath);
     const p = this._draftPath(normRel);
-    if (existsSync(p)) {
-      unlinkSync(p);
+    if (existsSync4(p)) {
+      unlinkSync2(p);
     }
     return { discarded: true, relPath: normRel };
   }
   listDraftRelPaths() {
     const set = /* @__PURE__ */ new Set();
-    if (!existsSync(this.draftsDir)) return set;
-    for (const f of readdirSync(this.draftsDir)) {
+    if (!existsSync4(this.draftsDir)) return set;
+    for (const f of readdirSync3(this.draftsDir)) {
       if (!f.endsWith(".json")) continue;
       try {
-        const d = JSON.parse(readFileSync(join(this.draftsDir, f), "utf8"));
+        const d = JSON.parse(readFileSync4(join4(this.draftsDir, f), "utf8"));
         if (d?.relPath) set.add(d.relPath);
       } catch {
       }
@@ -17276,14 +18223,14 @@ var VaultService = class {
     const l0Set = new Set(l0Paths.map((p) => p.replace(/^\/+/, "")));
     const draftSet = this.listDraftRelPaths();
     const walk = (absDir, relDir) => {
-      const entries = readdirSync(absDir, { withFileTypes: true });
+      const entries = readdirSync3(absDir, { withFileTypes: true });
       const dirs = [];
       const files = [];
       for (const ent of entries) {
         if (isHiddenOrForbidden(ent.name)) continue;
         if (!relDir && ent.name === "_tools" && !includeTools) continue;
         const childRel = relDir ? `${relDir}/${ent.name}` : ent.name;
-        const childAbs = join(absDir, ent.name);
+        const childAbs = join4(absDir, ent.name);
         if (ent.isDirectory()) {
           const children = walk(childAbs, childRel);
           const info = classifyPath(childRel);
@@ -17296,7 +18243,7 @@ var VaultService = class {
             children
           });
         } else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md")) {
-          const st = statSync(childAbs);
+          const st = statSync4(childAbs);
           const info = classifyPath(childRel);
           files.push({
             kind: "file",
@@ -17318,7 +18265,7 @@ var VaultService = class {
       );
       return [...dirs, ...files];
     };
-    return walk(VAULT_ROOT, "");
+    return walk(requireVaultRoot(), "");
   }
   readFileForUi(rawPath) {
     const { absPath, relPath } = resolveVaultPath(rawPath);
@@ -17326,17 +18273,17 @@ var VaultService = class {
     if (info.isForbidden) {
       throw new Error(`\u7CFB\u7EDF\u76EE\u5F55\u7981\u6B62\u8BFB\u53D6\uFF1A${relPath}`);
     }
-    if (!existsSync(absPath) || !statSync(absPath).isFile()) {
+    if (!existsSync4(absPath) || !statSync4(absPath).isFile()) {
       throw new Error(`\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${relPath}`);
     }
-    const buf = readFileSync(absPath);
+    const buf = readFileSync4(absPath);
     const content = buf.toString("utf8");
-    const sha256 = createHash("sha256").update(buf).digest("hex");
+    const sha256 = createHash2("sha256").update(buf).digest("hex");
     const draft = this.getDraft(relPath);
     return {
       relPath,
       absPath,
-      name: basename(absPath),
+      name: basename3(absPath),
       content,
       sha256,
       zone: info.zone,
@@ -17360,52 +18307,46 @@ var VaultService = class {
     if (!text.trim()) {
       throw new Error("\u6587\u4EF6\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A\uFF08vault_io.py \u8981\u6C42\u6B63\u6587\u81F3\u5C11\u5305\u542B\u975E\u7A7A\u767D\u5B57\u7B26\uFF09\u3002");
     }
-    if (forceOverwrite && existsSync(absPath)) {
-      const diskOld = readFileSync(absPath, "utf8");
+    if (forceOverwrite && existsSync4(absPath)) {
+      const diskOld = readFileSync4(absPath, "utf8");
       this.saveDraft({
         relPath: `${normRel}.__conflict_backup__`,
         content: diskOld,
-        baseSha256: sha256Text(diskOld)
+        baseSha256: sha256Text2(diskOld)
       });
     }
-    const tmp = writeTempMarkdown(text);
-    try {
-      const args = ["replace", "--file", absPath, "--content-file", tmp];
-      if (!forceOverwrite && expectSha256) {
-        args.push("--expect-sha256", expectSha256);
+    const vaultRoot = requireVaultRoot();
+    const { rc, out } = await ioReplace({
+      vaultRoot,
+      absPath,
+      content: text,
+      expectSha256: forceOverwrite ? "" : expectSha256 || ""
+    });
+    if (rc !== 0) {
+      if (out.includes("SHA \u4E0D\u7B26") && existsSync4(absPath)) {
+        const diskContent = readFileSync4(absPath, "utf8");
+        const diskSha256 = sha256Text2(diskContent);
+        return {
+          ok: false,
+          conflict: true,
+          diskContent,
+          diskSha256,
+          message: out
+        };
       }
-      const { rc, out } = await runPythonScript(VAULT_IO, args);
-      if (rc !== 0) {
-        if (out.includes("SHA \u4E0D\u7B26") && existsSync(absPath)) {
-          const diskContent = readFileSync(absPath, "utf8");
-          const diskSha256 = sha256Text(diskContent);
-          return {
-            ok: false,
-            conflict: true,
-            diskContent,
-            diskSha256,
-            message: out
-          };
-        }
-        return { ok: false, conflict: false, message: out };
-      }
-      this.discardDraft(normRel);
-      const newSha256 = sha256File(absPath);
-      return {
-        ok: true,
-        conflict: false,
-        relPath: normRel,
-        sha256: newSha256,
-        frontmatter: extractFrontmatter(text),
-        outline: extractOutline(text),
-        message: out
-      };
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-      }
+      return { ok: false, conflict: false, message: out };
     }
+    this.discardDraft(normRel);
+    const newSha256 = sha256File(absPath);
+    return {
+      ok: true,
+      conflict: false,
+      relPath: normRel,
+      sha256: newSha256,
+      frontmatter: extractFrontmatter(text),
+      outline: extractOutline(text),
+      message: out
+    };
   }
   async createEntry({ parentRelDir = "", name, kind = "file", initialContent = "", unlockReadOnly = false }) {
     const cleanName = String(name || "").trim();
@@ -17413,8 +18354,9 @@ var VaultService = class {
       throw new Error("\u540D\u79F0\u4E0D\u5408\u6CD5\uFF08\u4E0D\u80FD\u5305\u542B\u8DEF\u5F84\u5206\u9694\u7B26\u6216 ..\uFF09");
     }
     const finalName = kind === "file" && extname(cleanName).toLowerCase() !== ".md" ? `${cleanName}.md` : cleanName;
-    const parent = parentRelDir ? resolveVaultPath(parentRelDir) : { absPath: VAULT_ROOT, relPath: "" };
-    if (!existsSync(parent.absPath) || !statSync(parent.absPath).isDirectory()) {
+    const vaultRoot = requireVaultRoot();
+    const parent = parentRelDir ? resolveVaultPath(parentRelDir) : { absPath: vaultRoot, relPath: "" };
+    if (!existsSync4(parent.absPath) || !statSync4(parent.absPath).isDirectory()) {
       throw new Error(`\u7236\u76EE\u5F55\u4E0D\u5B58\u5728\uFF1A${parent.relPath || "/"}`);
     }
     const targetRel = parent.relPath ? `${parent.relPath}/${finalName}` : finalName;
@@ -17426,30 +18368,22 @@ var VaultService = class {
     if (info.defaultReadOnly && !unlockReadOnly) {
       throw new Error("\u4FDD\u62A4\u533A\u9ED8\u8BA4\u53EA\u8BFB\uFF0C\u8BF7\u5148\u89E3\u9501\u518D\u65B0\u5EFA\u3002");
     }
-    if (existsSync(absPath)) {
+    if (existsSync4(absPath)) {
       throw new Error(`\u76EE\u6807\u5DF2\u5B58\u5728\uFF1A${targetRel}`);
     }
     if (kind === "dir") {
-      mkdirSync(absPath, { recursive: false });
+      mkdirSync3(absPath, { recursive: false });
       return { ok: true, kind: "dir", relPath: targetRel };
     }
     const title = finalName.replace(/\.md$/i, "");
     const body = initialContent && initialContent.trim() ? initialContent : `# ${title}
 
 `;
-    const tmp = writeTempMarkdown(body);
-    try {
-      const { rc, out } = await runPythonScript(VAULT_IO, ["replace", "--file", absPath, "--content-file", tmp]);
-      if (rc !== 0) {
-        throw new Error(out);
-      }
-      return { ok: true, kind: "file", relPath: targetRel, message: out };
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-      }
+    const { rc, out } = await ioReplace({ vaultRoot, absPath, content: body });
+    if (rc !== 0) {
+      throw new Error(out);
     }
+    return { ok: true, kind: "file", relPath: targetRel, message: out };
   }
   renameEntry({ relPath, newName, unlockReadOnly = false }) {
     const cleanName = String(newName || "").trim();
@@ -17465,18 +18399,18 @@ var VaultService = class {
     if (info.defaultReadOnly && !unlockReadOnly) {
       throw new Error("\u4FDD\u62A4\u533A\u9ED8\u8BA4\u53EA\u8BFB\uFF0C\u8BF7\u5148\u89E3\u9501\u518D\u91CD\u547D\u540D\u3002");
     }
-    if (!existsSync(absPath)) {
+    if (!existsSync4(absPath)) {
       throw new Error(`\u6587\u4EF6\u6216\u76EE\u5F55\u4E0D\u5B58\u5728\uFF1A${normRel}`);
     }
-    const isFile = statSync(absPath).isFile();
+    const isFile = statSync4(absPath).isFile();
     const finalName = isFile && extname(cleanName).toLowerCase() !== ".md" ? `${cleanName}.md` : cleanName;
-    const parentRel = dirname(normRel) === "." ? "" : dirname(normRel);
+    const parentRel = dirname2(normRel) === "." ? "" : dirname2(normRel);
     const nextRel = parentRel ? `${parentRel}/${finalName}` : finalName;
     const { absPath: nextAbs } = resolveVaultPath(nextRel);
-    if (existsSync(nextAbs)) {
+    if (existsSync4(nextAbs)) {
       throw new Error(`\u76EE\u6807\u540D\u79F0\u5DF2\u5B58\u5728\uFF1A${nextRel}`);
     }
-    renameSync(absPath, nextAbs);
+    renameSync3(absPath, nextAbs);
     const oldDraft = this.getDraft(normRel);
     if (oldDraft) {
       this.saveDraft({ relPath: nextRel, content: oldDraft.content, baseSha256: oldDraft.baseSha256 });
@@ -17494,10 +18428,17 @@ var VaultService = class {
     if (info.defaultReadOnly && !unlockReadOnly) {
       throw new Error("\u4FDD\u62A4\u533A\u9ED8\u8BA4\u53EA\u8BFB\uFF0C\u8BF7\u5148\u89E3\u9501\u540E\u518D\u79FB\u5165\u5E9F\u7EB8\u7BD3\u3002");
     }
-    if (!existsSync(absPath)) {
+    if (!existsSync4(absPath)) {
       throw new Error(`\u76EE\u6807\u4E0D\u5B58\u5728\uFF1A${normRel}`);
     }
-    await execFileAsync(TRASH_BIN, [absPath]);
+    const vaultRoot = requireVaultRoot();
+    if (existsSync4(TRASH_BIN)) {
+      await execFileAsync2(TRASH_BIN, [absPath]);
+    } else {
+      const trashDir = join4(vaultRoot, ".trash");
+      mkdirSync3(trashDir, { recursive: true });
+      renameSync3(absPath, join4(trashDir, `${Date.now()}-${basename3(absPath)}`));
+    }
     this.discardDraft(normRel);
     return { ok: true, trashed: normRel };
   }
@@ -17506,20 +18447,20 @@ var VaultService = class {
     if (!cleaned) return { found: false };
     const allFiles = [];
     const walk = (absDir, relDir) => {
-      for (const ent of readdirSync(absDir, { withFileTypes: true })) {
+      for (const ent of readdirSync3(absDir, { withFileTypes: true })) {
         if (isHiddenOrForbidden(ent.name) || ent.name === "_tools") continue;
         const r = relDir ? `${relDir}/${ent.name}` : ent.name;
-        const a = join(absDir, ent.name);
+        const a = join4(absDir, ent.name);
         if (ent.isDirectory()) walk(a, r);
         else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md")) allFiles.push(r);
       }
     };
-    walk(VAULT_ROOT, "");
+    walk(requireVaultRoot(), "");
     const targetWithExt = cleaned.toLowerCase().endsWith(".md") ? cleaned : `${cleaned}.md`;
     const exact = allFiles.find((f) => f.toLowerCase() === targetWithExt.toLowerCase());
     if (exact) return { found: true, relPath: exact };
-    const baseTarget = basename(targetWithExt).toLowerCase();
-    const byName = allFiles.filter((f) => basename(f).toLowerCase() === baseTarget);
+    const baseTarget = basename3(targetWithExt).toLowerCase();
+    const byName = allFiles.filter((f) => basename3(f).toLowerCase() === baseTarget);
     if (byName.length > 0) {
       byName.sort((a, b) => a.length - b.length);
       return { found: true, relPath: byName[0] };
@@ -17528,49 +18469,44 @@ var VaultService = class {
   }
   // ---- Legacy 7 Agent MCP tools (preserve exact semantics & guardrails) ----
   async agentVaultLog(args) {
-    const tmp = writeTempMarkdown(String(args.body ?? ""));
-    try {
-      const cmdArgs = [
-        "log",
-        "--agent",
-        "agy",
-        "--project",
-        String(args.project ?? ""),
-        "--title",
-        String(args.title ?? ""),
-        "--body-file",
-        tmp
-      ];
-      if (args.date) cmdArgs.push("--date", String(args.date));
-      if (args.time) cmdArgs.push("--time", String(args.time));
-      if (args.dry_run) cmdArgs.push("--dry-run");
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-      }
-    }
+    return await ioDailyLog({
+      vaultRoot: requireVaultRoot(),
+      agent: "agy",
+      project: String(args.project ?? "general"),
+      title: String(args.title ?? ""),
+      body: String(args.body ?? ""),
+      date: args.date ? String(args.date) : "",
+      time: args.time ? String(args.time) : "",
+      dryRun: Boolean(args.dry_run)
+    });
   }
   async agentVaultSearch(args) {
     const query = String(args.query ?? "").trim();
     if (!query) return { rc: 1, out: "query \u4E0D\u80FD\u4E3A\u7A7A" };
-    const cmdArgs = ["find", "--query", query];
-    if (args.project) cmdArgs.push("--project", String(args.project));
-    if (args.agent) cmdArgs.push("--agent", String(args.agent));
-    if (args.scope) cmdArgs.push("--scope", String(args.scope));
-    if (args.days !== void 0 && args.days !== null) cmdArgs.push("--days", String(Number(args.days)));
-    if (args.limit !== void 0 && args.limit !== null) cmdArgs.push("--limit", String(Number(args.limit)));
-    return await runPythonScript(VAULT_SEARCH, cmdArgs);
+    const res = searchVault({
+      query,
+      project: args.project ? String(args.project) : "",
+      agent: args.agent ? String(args.agent) : "all",
+      scope: args.scope ? String(args.scope) : "all",
+      days: args.days !== void 0 && args.days !== null ? Number(args.days) : 0,
+      limit: args.limit !== void 0 && args.limit !== null ? Number(args.limit) : 20
+    });
+    if (res.items.length === 0) return { rc: 0, out: `No matches for "${query}".` };
+    const lines = res.items.map((h) => `${h.relPath}:${h.line} [${h.agent}/${h.project}] ${h.title} \u2014 ${h.snippet}`);
+    return { rc: 0, out: lines.join("\n") };
   }
   async agentVaultRead(args) {
     const { absPath } = resolveVaultPath(String(args.file ?? ""));
-    const cmdArgs = ["read", "--file", absPath, "--section", String(args.section ?? "")];
-    if (args.limit !== void 0 && args.limit !== null) cmdArgs.push("--limit", String(Number(args.limit)));
-    return await runPythonScript(VAULT_SEARCH, cmdArgs);
+    return ioReadSection({
+      absPath,
+      section: String(args.section ?? ""),
+      limit: args.limit !== void 0 && args.limit !== null ? Number(args.limit) : 3e3
+    });
   }
   async agentVaultStatus() {
-    return await runPythonScript(VAULT_IO, ["status"]);
+    const root = getVaultRoot();
+    if (!root) return { rc: 0, out: "Memory Vault not initialized yet. Open Memory Vault UI to set up." };
+    return ioStatus({ vaultRoot: root });
   }
   async agentVaultAppend(args) {
     const { absPath, relPath } = resolveVaultPath(String(args.file ?? ""));
@@ -17578,17 +18514,12 @@ var VaultService = class {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL \u53EA\u8BFB\u4FDD\u62A4\u533A\u7981\u6B62\u5199\u5165\uFF1A${absPath}` };
     }
-    const tmp = writeTempMarkdown(String(args.content ?? ""));
-    try {
-      const cmdArgs = ["append", "--file", absPath, "--content-file", tmp];
-      if (args.expect_sha256) cmdArgs.push("--expect-sha256", String(args.expect_sha256));
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-      }
-    }
+    return await ioAppend({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      content: String(args.content ?? ""),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : ""
+    });
   }
   async agentVaultPatch(args) {
     const { absPath, relPath } = resolveVaultPath(String(args.file ?? ""));
@@ -17596,21 +18527,14 @@ var VaultService = class {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL \u53EA\u8BFB\u4FDD\u62A4\u533A\u7981\u6B62\u5199\u5165\uFF1A${absPath}` };
     }
-    const ftmp = writeTempMarkdown(String(args.find ?? ""));
-    const rtmp = writeTempMarkdown(String(args.replace ?? ""));
-    try {
-      const cmdArgs = ["patch", "--file", absPath, "--find-file", ftmp, "--replace-file", rtmp];
-      if (args.expect_sha256) cmdArgs.push("--expect-sha256", String(args.expect_sha256));
-      if (args.all) cmdArgs.push("--all");
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      for (const t of [ftmp, rtmp]) {
-        try {
-          unlinkSync(t);
-        } catch {
-        }
-      }
-    }
+    return await ioPatch({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      find: String(args.find ?? ""),
+      replace: String(args.replace ?? ""),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : "",
+      all: Boolean(args.all)
+    });
   }
   async agentVaultReplace(args) {
     const { absPath, relPath } = resolveVaultPath(String(args.file ?? ""));
@@ -17618,22 +18542,17 @@ var VaultService = class {
     if (info.agentReadOnly) {
       return { rc: 1, out: `FAIL \u53EA\u8BFB\u4FDD\u62A4\u533A\u7981\u6B62\u5199\u5165\uFF1A${absPath}` };
     }
-    const tmp = writeTempMarkdown(String(args.content ?? ""));
-    try {
-      const cmdArgs = ["replace", "--file", absPath, "--content-file", tmp];
-      if (args.expect_sha256) cmdArgs.push("--expect-sha256", String(args.expect_sha256));
-      return await runPythonScript(VAULT_IO, cmdArgs);
-    } finally {
-      try {
-        unlinkSync(tmp);
-      } catch {
-      }
-    }
+    return await ioReplace({
+      vaultRoot: requireVaultRoot(),
+      absPath,
+      content: String(args.content ?? ""),
+      expectSha256: args.expect_sha256 ? String(args.expect_sha256) : ""
+    });
   }
 };
 
 // server/hooks_service.mjs
-var execFileAsync2 = promisify2(execFile2);
+var execFileAsync3 = promisify3(execFile3);
 var DEFAULT_L0_PATHS = [
   "00-Core/agent.md",
   "00-Core/protocol.md",
@@ -17641,9 +18560,9 @@ var DEFAULT_L0_PATHS = [
 ];
 var DEFAULT_TOKEN_BUDGET = 3e3;
 var DEFAULT_MCP_NOTE = [
-  "## AGY MCP Vault \u5165\u53E3",
-  "- \u8BFB\u5199\u4E0E\u68C0\u7D22\u4E3B\u5E93\u4F18\u5148\u8C03\u7528 `chester-workflow-vault` MCP \u5DE5\u5177\uFF1A`vault_log`\uFF08\u56FA\u5B9A\u5199\u5165 `01-Daily/agy/`\uFF09\u3001`vault_search`\u3001`vault_read`\u3001`vault_status`\u3001`vault_propose`\uFF08\u5411 Memory Vault \u5BA1\u9605\u961F\u5217\u63D0\u4EA4 `00-Core/` / `00-Agents/` \u89C4\u5219\u53D8\u66F4\u63D0\u6848\uFF09\u3001`vault_append`\u3001`vault_patch`\u3001`vault_replace`\uFF08\u5747\u5728\u5E95\u5C42\u8D70 `_tools/vault_io.py` / `_tools/vault_search.py` \u5E76\u4FDD\u7559 `flock`\uFF09\u3002",
-  "- \u4E0D\u8981\u81EA\u52A8\u8BFB\u53D6 `01-Daily/`\u3001`99-Legacy/` \u6216 `skills-index.md`\uFF1B`00-Core/user.md` \u4EC5\u5728\u6D89\u53CA\u4E2A\u4EBA\u80CC\u666F\u6216\u504F\u597D\u65F6\u6309\u9700\u8BFB\u53D6\u3002"
+  "## Memory Vault MCP Entrypoints",
+  "- Prefer `chester-workflow-vault` MCP tools for vault reads/writes: `vault_log` (daily log), `vault_search`, `vault_read`, `vault_status`, `vault_propose` (propose changes to `00-Core/` / `00-Agents/`), `vault_append`, `vault_patch`, `vault_replace`.",
+  "- Do not bulk-read `01-Daily/` or `99-Legacy/`; read `00-Core/user.md` only when personal context is needed."
 ].join("\n");
 var VALID_HOOK_EVENTS = /* @__PURE__ */ new Set([
   "SessionStart",
@@ -17679,15 +18598,13 @@ function estimateTokens(chars) {
   if (!chars) return 0;
   return Math.max(1, Math.ceil(chars / 2.2));
 }
-async function compilePythonRegex(pattern) {
-  await execFileAsync2(PYTHON_BIN, ["-c", "import re, sys; re.compile(sys.argv[1])", pattern], {
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }
-  });
+function compileRegex(pattern) {
+  new RegExp(pattern);
 }
 function runHookWithStdin(scriptPath, stdinText, envExtra = {}) {
   return new Promise((resolve3, reject) => {
-    const child = spawn(PYTHON_BIN, [scriptPath, "--dry-run"], {
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...envExtra }
+    const child = spawn(process.execPath, [scriptPath, "--dry-run"], {
+      env: { ...process.env, ...envExtra }
     });
     let stdout = "";
     let stderr = "";
@@ -17709,18 +18626,18 @@ var HooksService = class {
   constructor(pluginRoot, dataDir2) {
     this.pluginRoot = pluginRoot;
     this.dataDir = dataDir2;
-    this.configPath = join2(dataDir2, "hooks_config.json");
-    this.auditPath = join2(dataDir2, "guard_audit.jsonl");
-    this.hooksJsonPath = join2(pluginRoot, "hooks.json");
-    this.hooksBackupPath = join2(dataDir2, "hooks.json.bak");
-    this.sessionStartScript = join2(pluginRoot, "scripts", "session_start.py");
-    this.preToolGuardScript = join2(pluginRoot, "scripts", "pre_tool_guard.py");
+    this.configPath = join5(dataDir2, "hooks_config.json");
+    this.auditPath = join5(dataDir2, "guard_audit.jsonl");
+    this.hooksJsonPath = join5(pluginRoot, "hooks.json");
+    this.hooksBackupPath = join5(dataDir2, "hooks.json.bak");
+    this.sessionStartScript = join5(pluginRoot, "scripts", "session_start.mjs");
+    this.preToolGuardScript = join5(pluginRoot, "scripts", "pre_tool_guard.mjs");
   }
   readConfig() {
     const def = getDefaultHooksConfig();
-    if (!existsSync2(this.configPath)) return def;
+    if (!existsSync5(this.configPath)) return def;
     try {
-      const raw = JSON.parse(readFileSync2(this.configPath, "utf8"));
+      const raw = JSON.parse(readFileSync5(this.configPath, "utf8"));
       if (!raw || typeof raw !== "object") return def;
       const ss = raw.sessionStart && typeof raw.sessionStart === "object" ? raw.sessionStart : {};
       const ptg = raw.preToolGuard && typeof raw.preToolGuard === "object" ? raw.preToolGuard : {};
@@ -17764,10 +18681,13 @@ var HooksService = class {
   getHooksState() {
     const config2 = this.readConfig();
     const enrichedFiles = config2.sessionStart.files.map((item) => {
+      if (!getVaultRoot()) {
+        return { ...item, exists: false, chars: 0, estTokens: 0 };
+      }
       try {
         const { absPath, relPath } = resolveVaultPath(item.path);
-        if (existsSync2(absPath) && statSync2(absPath).isFile()) {
-          const text = readFileSync2(absPath, "utf8").trim();
+        if (existsSync5(absPath) && statSync5(absPath).isFile()) {
+          const text = readFileSync5(absPath, "utf8").trim();
           const chars = text.length;
           return { ...item, path: relPath, exists: true, chars, estTokens: estimateTokens(chars) };
         }
@@ -17776,7 +18696,7 @@ var HooksService = class {
         return { ...item, exists: false, chars: 0, estTokens: 0, error: err.message };
       }
     });
-    const hooksJsonText = existsSync2(this.hooksJsonPath) ? readFileSync2(this.hooksJsonPath, "utf8") : "{}";
+    const hooksJsonText = existsSync5(this.hooksJsonPath) ? readFileSync5(this.hooksJsonPath, "utf8") : "{}";
     let hooksJsonParsed = null;
     try {
       hooksJsonParsed = JSON.parse(hooksJsonText);
@@ -17793,7 +18713,7 @@ var HooksService = class {
       },
       hooksJsonText,
       hooksJsonParsed,
-      hasBackup: existsSync2(this.hooksBackupPath),
+      hasBackup: existsSync5(this.hooksBackupPath),
       pluginDataDir: this.dataDir
     };
   }
@@ -17817,9 +18737,9 @@ var HooksService = class {
       const matchMode = rule?.matchMode === "regex" ? "regex" : "prefix";
       if (matchMode === "regex") {
         try {
-          await compilePythonRegex(workspacePattern);
+          compileRegex(workspacePattern);
         } catch (err) {
-          throw new Error(`\u5DE5\u4F5C\u533A\u6B63\u5219\u975E\u6CD5 (${workspacePattern}): ${err.stderr || err.message}`);
+          throw new Error(`\u5DE5\u4F5C\u533A\u6B63\u5219\u975E\u6CD5 (${workspacePattern}): ${err.message}`);
         }
       }
       const ruleFiles = [];
@@ -17844,9 +18764,9 @@ var HooksService = class {
       const pattern = String(rule?.pattern || "").trim();
       if (!pattern) continue;
       try {
-        await compilePythonRegex(pattern);
+        compileRegex(pattern);
       } catch (err) {
-        throw new Error(`\u547D\u4EE4\u6B63\u5219\u975E\u6CD5 (${pattern}): ${err.stderr || err.message}`);
+        throw new Error(`\u547D\u4EE4\u6B63\u5219\u975E\u6CD5 (${pattern}): ${err.message}`);
       }
       cleanPatterns.push({
         id: String(rule?.id || `cmd-${cleanPatterns.length + 1}`),
@@ -17887,10 +18807,10 @@ var HooksService = class {
         extraProtectedPaths: cleanPaths
       }
     };
-    mkdirSync2(this.dataDir, { recursive: true });
+    mkdirSync4(this.dataDir, { recursive: true });
     const tmp = `${this.configPath}.tmp`;
-    writeFileSync2(tmp, JSON.stringify(normalized, null, 2) + "\n", "utf8");
-    renameSync2(tmp, this.configPath);
+    writeFileSync4(tmp, JSON.stringify(normalized, null, 2) + "\n", "utf8");
+    renameSync4(tmp, this.configPath);
     return this.getHooksState();
   }
   async previewSessionStart(overrideConfig = null, simContext = {}) {
@@ -17898,8 +18818,8 @@ var HooksService = class {
     try {
       let dataDirEnv = this.dataDir;
       if (overrideConfig && typeof overrideConfig === "object") {
-        tempDir = mkdtempSync(join2(tmpdir2(), "mv-ss-preview-"));
-        writeFileSync2(join2(tempDir, "hooks_config.json"), JSON.stringify(overrideConfig), "utf8");
+        tempDir = mkdtempSync(join5(tmpdir2(), "mv-ss-preview-"));
+        writeFileSync4(join5(tempDir, "hooks_config.json"), JSON.stringify(overrideConfig), "utf8");
         dataDirEnv = tempDir;
       }
       const cmdArgs = [this.sessionStartScript, "--dry-run"];
@@ -17913,16 +18833,17 @@ var HooksService = class {
           }
         }
       }
-      const { stdout, stderr, code } = await execFileAsync2(
-        PYTHON_BIN,
+      const vaultRoot = getVaultRoot() || "";
+      const { stdout, stderr, code } = await execFileAsync3(
+        process.execPath,
         cmdArgs,
-        { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PLUGIN_DATA: dataDirEnv } }
+        { env: { ...process.env, PLUGIN_DATA: dataDirEnv, ...vaultRoot ? { MEMORY_VAULT_ROOT: vaultRoot } : {} } }
       ).then(
         (r) => ({ code: 0, stdout: r.stdout, stderr: r.stderr }),
         (e) => ({ code: e.code || 1, stdout: e.stdout || "", stderr: e.stderr || e.message })
       );
       if (code !== 0) {
-        throw new Error(stderr || stdout || "session_start.py --dry-run failed");
+        throw new Error(stderr || stdout || "session_start.mjs --dry-run failed");
       }
       return JSON.parse(stdout);
     } finally {
@@ -17939,8 +18860,8 @@ var HooksService = class {
     try {
       let dataDirEnv = this.dataDir;
       if (overrideConfig && typeof overrideConfig === "object") {
-        tempDir = mkdtempSync(join2(tmpdir2(), "mv-ptg-preview-"));
-        writeFileSync2(join2(tempDir, "hooks_config.json"), JSON.stringify(overrideConfig), "utf8");
+        tempDir = mkdtempSync(join5(tmpdir2(), "mv-ptg-preview-"));
+        writeFileSync4(join5(tempDir, "hooks_config.json"), JSON.stringify(overrideConfig), "utf8");
         dataDirEnv = tempDir;
       }
       const args = toolName === "run_command" ? { CommandLine: commandLine } : { Path: filePath };
@@ -17949,9 +18870,13 @@ var HooksService = class {
         hookEventName: "PreToolUse",
         conversationId: "dry-run"
       });
-      const res = await runHookWithStdin(this.preToolGuardScript, payload, { PLUGIN_DATA: dataDirEnv });
+      const vaultRoot = getVaultRoot() || "";
+      const res = await runHookWithStdin(this.preToolGuardScript, payload, {
+        PLUGIN_DATA: dataDirEnv,
+        ...vaultRoot ? { MEMORY_VAULT_ROOT: vaultRoot } : {}
+      });
       if (res.code !== 0) {
-        throw new Error(res.stderr || res.stdout || "pre_tool_guard.py --dry-run failed");
+        throw new Error(res.stderr || res.stdout || "pre_tool_guard.mjs --dry-run failed");
       }
       return JSON.parse(res.stdout);
     } finally {
@@ -17964,10 +18889,10 @@ var HooksService = class {
     }
   }
   getGuardAudit({ limit = 200, decision = "all" } = {}) {
-    if (!existsSync2(this.auditPath)) {
+    if (!existsSync5(this.auditPath)) {
       return { total: 0, items: [] };
     }
-    const lines = readFileSync2(this.auditPath, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
+    const lines = readFileSync5(this.auditPath, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
     const items = [];
     for (let i = lines.length - 1; i >= 0; i -= 1) {
       try {
@@ -17981,8 +18906,8 @@ var HooksService = class {
     return { total: lines.length, items };
   }
   clearGuardAudit() {
-    mkdirSync2(this.dataDir, { recursive: true });
-    writeFileSync2(this.auditPath, "", "utf8");
+    mkdirSync4(this.dataDir, { recursive: true });
+    writeFileSync4(this.auditPath, "", "utf8");
     return { cleared: true };
   }
   async saveHooksJson(rawText) {
@@ -18015,7 +18940,7 @@ var HooksService = class {
             if (!grp || typeof grp !== "object") throw new Error(`"${hookName}.${key}" \u5206\u7EC4\u5FC5\u987B\u662F\u5BF9\u8C61`);
             if (grp.matcher !== void 0) {
               try {
-                await compilePythonRegex(String(grp.matcher));
+                compileRegex(String(grp.matcher));
               } catch (err) {
                 throw new Error(`"${hookName}.${key}" matcher \u6B63\u5219\u65E0\u6548: ${err.message}`);
               }
@@ -18032,14 +18957,14 @@ var HooksService = class {
         }
       }
     }
-    mkdirSync2(this.dataDir, { recursive: true });
-    if (existsSync2(this.hooksJsonPath)) {
-      writeFileSync2(this.hooksBackupPath, readFileSync2(this.hooksJsonPath, "utf8"), "utf8");
+    mkdirSync4(this.dataDir, { recursive: true });
+    if (existsSync5(this.hooksJsonPath)) {
+      writeFileSync4(this.hooksBackupPath, readFileSync5(this.hooksJsonPath, "utf8"), "utf8");
     }
     const formatted = JSON.stringify(parsed, null, 2) + "\n";
     const tmp = `${this.hooksJsonPath}.tmp`;
-    writeFileSync2(tmp, formatted, "utf8");
-    renameSync2(tmp, this.hooksJsonPath);
+    writeFileSync4(tmp, formatted, "utf8");
+    renameSync4(tmp, this.hooksJsonPath);
     return this.getHooksState();
   }
   _validateHandler(hookName, eventName, handler) {
@@ -18056,25 +18981,739 @@ var HooksService = class {
     }
   }
   restoreHooksJson() {
-    if (!existsSync2(this.hooksBackupPath)) {
+    if (!existsSync5(this.hooksBackupPath)) {
       throw new Error("\u6CA1\u6709\u53EF\u7528\u7684 hooks.json \u5907\u4EFD");
     }
-    const bak = readFileSync2(this.hooksBackupPath, "utf8");
+    const bak = readFileSync5(this.hooksBackupPath, "utf8");
     const tmp = `${this.hooksJsonPath}.tmp`;
-    writeFileSync2(tmp, bak, "utf8");
-    renameSync2(tmp, this.hooksJsonPath);
+    writeFileSync4(tmp, bak, "utf8");
+    renameSync4(tmp, this.hooksJsonPath);
     return this.getHooksState();
   }
 };
 
+// server/memory_graph_service.mjs
+import { execFile as execFile4 } from "node:child_process";
+import { existsSync as existsSync6, readdirSync as readdirSync4, readFileSync as readFileSync6, statSync as statSync6 } from "node:fs";
+import { basename as basename4, join as join6, relative as relative4 } from "node:path";
+import { promisify as promisify4 } from "node:util";
+var execFileAsync4 = promisify4(execFile4);
+var GIT_MAX_BUFFER = 8 * 1024 * 1024;
+var MAX_GRAPH_FILES = 200;
+var FORBIDDEN_SEGMENTS = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", ".DS_Store", "__pycache__", "_tools", ".trash"]);
+function isHiddenOrExcluded(relPath) {
+  if (!relPath) return true;
+  const parts = String(relPath).replace(/\\/g, "/").split("/").filter(Boolean);
+  if (parts.length === 0) return true;
+  return parts.some((p) => p.startsWith(".") || FORBIDDEN_SEGMENTS.has(p));
+}
+function isIncludedMarkdown(relPath, includeLegacy) {
+  if (!relPath || !relPath.endsWith(".md")) return false;
+  if (isHiddenOrExcluded(relPath)) return false;
+  if (!includeLegacy && (relPath === "99-Legacy" || relPath.startsWith("99-Legacy/"))) return false;
+  return true;
+}
+async function runGit(vaultRoot, args) {
+  const { stdout } = await execFileAsync4("git", ["-C", vaultRoot, "-c", "core.quotepath=false", ...args], {
+    maxBuffer: GIT_MAX_BUFFER
+  });
+  return String(stdout || "");
+}
+function parsePorcelainStatus(raw) {
+  const map = /* @__PURE__ */ new Map();
+  for (const line of raw.split("\n")) {
+    if (!line || line.length < 4) continue;
+    const xy = line.slice(0, 2);
+    let pathPart = line.slice(3).trim();
+    if (pathPart.includes(" -> ")) {
+      pathPart = pathPart.split(" -> ").pop().trim();
+    }
+    if (pathPart.startsWith('"') && pathPart.endsWith('"') || pathPart.startsWith("'") && pathPart.endsWith("'")) {
+      pathPart = pathPart.slice(1, -1);
+    }
+    if (!pathPart) continue;
+    let op = "modified";
+    if (xy === "??" || xy.includes("A")) op = "added";
+    else if (xy.includes("D")) op = "deleted";
+    map.set(pathPart, op);
+  }
+  return map;
+}
+function parseNumstatLines(raw) {
+  const stats = /* @__PURE__ */ new Map();
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue;
+    const parts = line.split("	");
+    if (parts.length < 3) continue;
+    const ins = parts[0] === "-" ? 0 : Number.parseInt(parts[0], 10) || 0;
+    const del = parts[1] === "-" ? 0 : Number.parseInt(parts[1], 10) || 0;
+    const relPath = parts.slice(2).join("	").trim();
+    if (relPath) stats.set(relPath, { insertions: ins, deletions: del });
+  }
+  return stats;
+}
+function parseCommitLogNameStatus(raw) {
+  const commits = /* @__PURE__ */ new Map();
+  const order = [];
+  let cur = null;
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("COMMIT|")) {
+      const [, hash, timestamp, ...msgParts] = line.split("|");
+      cur = {
+        hash,
+        timestamp,
+        label: msgParts.join("|").trim() || hash.slice(0, 7),
+        events: /* @__PURE__ */ new Map()
+      };
+      commits.set(hash, cur);
+      order.push(hash);
+      continue;
+    }
+    if (!cur || !line.trim()) continue;
+    const parts = line.split("	");
+    if (parts.length < 2) continue;
+    const code = parts[0].trim();
+    const relPath = (parts.length >= 3 ? parts[2] : parts[1]).trim();
+    if (!relPath) continue;
+    let op = "modified";
+    if (code.startsWith("A")) op = "added";
+    else if (code.startsWith("D")) op = "deleted";
+    cur.events.set(relPath, { op, relPath, insertions: 0, deletions: 0 });
+  }
+  return { commits, order };
+}
+function mergeCommitNumstat(commits, raw) {
+  let cur = null;
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("COMMIT|")) {
+      const [, hash] = line.split("|");
+      cur = commits.get(hash) || null;
+      continue;
+    }
+    if (!cur || !line.trim()) continue;
+    const parts = line.split("	");
+    if (parts.length < 3) continue;
+    const ins = parts[0] === "-" ? 0 : Number.parseInt(parts[0], 10) || 0;
+    const del = parts[1] === "-" ? 0 : Number.parseInt(parts[1], 10) || 0;
+    const relPath = parts.slice(2).join("	").trim();
+    const ev = cur.events.get(relPath);
+    if (ev) {
+      ev.insertions = ins;
+      ev.deletions = del;
+    }
+  }
+}
+function walkVaultMarkdown(vaultRoot, includeLegacy) {
+  const files = [];
+  const walk = (absDir) => {
+    let entries = [];
+    try {
+      entries = readdirSync4(absDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (ent.name.startsWith(".") || FORBIDDEN_SEGMENTS.has(ent.name)) continue;
+      const full = join6(absDir, ent.name);
+      const rel = relative4(vaultRoot, full).replace(/\\/g, "/");
+      if (ent.isDirectory()) {
+        if (!includeLegacy && rel === "99-Legacy") continue;
+        walk(full);
+      } else if (ent.isFile() && ent.name.endsWith(".md")) {
+        if (isIncludedMarkdown(rel, includeLegacy)) files.push({ absPath: full, relPath: rel });
+      }
+    }
+  };
+  walk(vaultRoot);
+  return files;
+}
+var STOP_WORDS = /* @__PURE__ */ new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "into",
+  "your",
+  "note",
+  "notes",
+  "readme",
+  "core",
+  "agent",
+  "agy",
+  "workbuddy",
+  "codebuddy",
+  "todo",
+  "done",
+  "true",
+  "false",
+  "null",
+  "none",
+  "general",
+  "http",
+  "https"
+]);
+function normalizeKeyword(raw) {
+  const cleaned = String(raw || "").trim().replace(/^#+/, "").replace(/^["'`[\]()]+|["'`[\]().,:;!?]+$/g, "").trim();
+  if (!cleaned || cleaned.length < 2 || cleaned.length > 26) return "";
+  if (/^\d+$/.test(cleaned)) return "";
+  if (STOP_WORDS.has(cleaned.toLowerCase())) return "";
+  return cleaned;
+}
+function extractNoteMetadata(text) {
+  const wikilinks = [];
+  const keywords = /* @__PURE__ */ new Map();
+  const addKw = (raw, weight = 1) => {
+    const label = normalizeKeyword(raw);
+    if (!label) return;
+    const key = label.toLowerCase();
+    const prev = keywords.get(key);
+    if (!prev) keywords.set(key, { label, weight });
+    else prev.weight += weight;
+  };
+  const fmMatch = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (fmMatch) {
+    for (const line of fmMatch[1].split("\n")) {
+      const mTags = line.match(/^(tags|keywords|topics)\s*:\s*(.+)$/i);
+      if (mTags) {
+        const val = mTags[2].replace(/^\[|\]$/g, "");
+        for (const item of val.split(/[,，]/)) addKw(item, 3);
+      }
+      const mProj = line.match(/^project\s*:\s*(.+)$/i);
+      if (mProj) addKw(mProj[1], 3);
+    }
+  }
+  const metaRegex = /<!--\s*m\s+([^>]+?)\s*-->/g;
+  let mm;
+  while ((mm = metaRegex.exec(text)) !== null) {
+    const projMatch = mm[1].match(/project=([^\s]+)/);
+    if (projMatch) addKw(projMatch[1], 3);
+  }
+  const lines = text.split("\n");
+  let inFence = false;
+  let headingsSeen = 0;
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const wlRe = /\[\[([^\]\n]+)\]\]/g;
+    let wm;
+    while ((wm = wlRe.exec(line)) !== null) {
+      const target = wm[1].split("|")[0].split("#")[0].trim();
+      if (target) wikilinks.push(target);
+    }
+    if (!/^\s*#/.test(line)) {
+      const htRe = /(?:^|[\s(])#([A-Za-z0-9_\u4e00-\u9fa5-]{2,24})/g;
+      let hm;
+      while ((hm = htRe.exec(line)) !== null) {
+        addKw(hm[1], 2);
+      }
+    } else if (headingsSeen < 4) {
+      const hd = line.match(/^#{1,3}\s+(.+)$/);
+      if (hd) {
+        headingsSeen += 1;
+        const cleanHd = hd[1].replace(/<!--[\s\S]*?-->/g, "").trim();
+        for (const tok of cleanHd.split(/[\s/·|:：,，()（）[\]]+/)) {
+          if (tok.length >= 3 && tok.length <= 20 && /^[A-Za-z0-9_\u4e00-\u9fa5-]+$/.test(tok)) {
+            addKw(tok, 1);
+          }
+        }
+      }
+    }
+  }
+  return {
+    wikilinks: Array.from(new Set(wikilinks)),
+    keywords: Array.from(keywords.values())
+  };
+}
+async function buildMemoryGraph({ l0Paths = [], proposals = [], maxCommits = 16 } = {}) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) {
+    return {
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      gitAvailable: false,
+      includeLegacy: false,
+      stats: { totalFiles: 0, added: 0, modified: 0, deleted: 0, proposals: 0, keywords: 0, commits: 0 },
+      nodes: [],
+      edges: [],
+      snapshots: []
+    };
+  }
+  const includeLegacy = false;
+  const limitCommits = Math.max(4, Math.min(Number(maxCommits) || 16, 40));
+  const l0Set = new Set(l0Paths);
+  const proposalCountByPath = /* @__PURE__ */ new Map();
+  for (const p of proposals) {
+    if (p && p.status === "pending" && p.relPath) {
+      proposalCountByPath.set(p.relPath, (proposalCountByPath.get(p.relPath) || 0) + 1);
+    }
+  }
+  let gitAvailable = true;
+  let workingMap = /* @__PURE__ */ new Map();
+  let workingNumstat = /* @__PURE__ */ new Map();
+  const snapshots = [];
+  const fileHistoryMap = /* @__PURE__ */ new Map();
+  try {
+    const [statusRaw, diffNumRaw, logStatusRaw, logNumRaw] = await Promise.all([
+      runGit(vaultRoot, ["status", "--porcelain=v1", "-uall"]),
+      runGit(vaultRoot, ["diff", "--numstat", "HEAD"]),
+      runGit(vaultRoot, ["log", "-n", String(limitCommits), "--date=iso-strict", "--format=COMMIT|%H|%aI|%s", "--name-status"]),
+      runGit(vaultRoot, ["log", "-n", String(limitCommits), "--date=iso-strict", "--format=COMMIT|%H|%aI|%s", "--numstat"])
+    ]);
+    workingMap = parsePorcelainStatus(statusRaw);
+    workingNumstat = parseNumstatLines(diffNumRaw);
+    const { commits, order } = parseCommitLogNameStatus(logStatusRaw);
+    mergeCommitNumstat(commits, logNumRaw);
+    for (const hash of [...order].reverse()) {
+      const c = commits.get(hash);
+      if (!c) continue;
+      const events = [];
+      let added = 0;
+      let modified = 0;
+      let deleted = 0;
+      for (const ev of c.events.values()) {
+        if (!isIncludedMarkdown(ev.relPath, includeLegacy)) continue;
+        events.push(ev);
+        if (ev.op === "added") added += 1;
+        else if (ev.op === "deleted") deleted += 1;
+        else modified += 1;
+        if (!fileHistoryMap.has(ev.relPath)) fileHistoryMap.set(ev.relPath, []);
+        fileHistoryMap.get(ev.relPath).unshift({
+          hash: c.hash,
+          timestamp: c.timestamp,
+          op: ev.op,
+          insertions: ev.insertions,
+          deletions: ev.deletions,
+          label: c.label
+        });
+      }
+      if (events.length > 0) {
+        snapshots.push({
+          id: c.hash.slice(0, 8),
+          hash: c.hash,
+          timestamp: c.timestamp,
+          label: c.label,
+          counts: { added, modified, deleted },
+          events
+        });
+      }
+    }
+  } catch {
+    gitAvailable = false;
+  }
+  const allDiskFiles = walkVaultMarkdown(vaultRoot, includeLegacy);
+  const totalFilesCount = allDiskFiles.length;
+  let diskFiles = allDiskFiles;
+  if (allDiskFiles.length > MAX_GRAPH_FILES) {
+    diskFiles = [...allDiskFiles].sort((a, b) => {
+      const score = (p) => (workingMap.has(p) ? 4 : 0) + (l0Set.has(p) ? 3 : 0) + (proposalCountByPath.has(p) ? 2 : 0) + (p.startsWith("00-") ? 1 : 0);
+      return score(b.relPath) - score(a.relPath);
+    }).slice(0, MAX_GRAPH_FILES);
+  }
+  const diskPathSet = new Set(diskFiles.map((f) => f.relPath));
+  const liveEvents = [];
+  for (const [relPath, op] of workingMap.entries()) {
+    if (!isIncludedMarkdown(relPath, includeLegacy)) continue;
+    let stat = workingNumstat.get(relPath);
+    if (!stat && op === "added" && existsSync6(join6(vaultRoot, relPath))) {
+      try {
+        const txt = readFileSync6(join6(vaultRoot, relPath), "utf8");
+        stat = { insertions: txt.split("\n").length, deletions: 0 };
+      } catch {
+        stat = { insertions: 0, deletions: 0 };
+      }
+    }
+    liveEvents.push({
+      op,
+      relPath,
+      insertions: stat?.insertions || 0,
+      deletions: stat?.deletions || 0
+    });
+  }
+  if (liveEvents.length > 0) {
+    snapshots.push({
+      id: "LIVE",
+      hash: "",
+      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+      label: "Live Working Tree",
+      counts: {
+        added: liveEvents.filter((e) => e.op === "added").length,
+        modified: liveEvents.filter((e) => e.op === "modified").length,
+        deleted: liveEvents.filter((e) => e.op === "deleted").length
+      },
+      events: liveEvents
+    });
+  }
+  const recentCommitOp = /* @__PURE__ */ new Map();
+  const nonLiveSnaps = snapshots.filter((s) => s.id !== "LIVE");
+  for (const snap of nonLiveSnaps.slice(-2)) {
+    for (const ev of snap.events) {
+      recentCommitOp.set(ev.relPath, ev.op);
+    }
+  }
+  const nodes = [];
+  const edges = [];
+  const nodeById = /* @__PURE__ */ new Map();
+  const folderChildren = /* @__PURE__ */ new Map();
+  const addNode = (node2) => {
+    nodes.push(node2);
+    nodeById.set(node2.id, node2);
+    return node2;
+  };
+  addNode({
+    id: "root",
+    kind: "root",
+    label: "Memory Core",
+    relPath: "",
+    zone: "root",
+    mutation: "stable",
+    live: false,
+    depth: 0,
+    hasAdded: false,
+    hasModified: false,
+    hasDeleted: false,
+    childCount: 0,
+    proposals: 0
+  });
+  const ensureFolderChain = (relPath) => {
+    const parts = relPath.split("/");
+    parts.pop();
+    let parentId = "root";
+    let acc = "";
+    for (let i = 0; i < parts.length; i += 1) {
+      acc = acc ? `${acc}/${parts[i]}` : parts[i];
+      const fId = `dir:${acc}`;
+      if (!nodeById.has(fId)) {
+        const cls = classifyPath(acc);
+        addNode({
+          id: fId,
+          kind: "folder",
+          label: parts[i],
+          relPath: acc,
+          zone: cls.zone,
+          mutation: "stable",
+          live: false,
+          depth: i + 1,
+          parentId,
+          hasAdded: false,
+          hasModified: false,
+          hasDeleted: false,
+          childCount: 0,
+          proposals: 0
+        });
+        edges.push({ id: `e:${parentId}->${fId}`, source: parentId, target: fId, kind: "tree" });
+      }
+      parentId = fId;
+    }
+    return parentId;
+  };
+  const fileNodes = [];
+  const fileByLowerName = /* @__PURE__ */ new Map();
+  const keywordGlobal = /* @__PURE__ */ new Map();
+  let addedCount = 0;
+  let modifiedCount = 0;
+  let deletedCount = 0;
+  let totalProposals = 0;
+  for (const f of diskFiles) {
+    const parentId = ensureFolderChain(f.relPath);
+    const cls = classifyPath(f.relPath);
+    let size = 0;
+    let mtimeMs = 0;
+    let lineCount = 0;
+    let meta2 = { wikilinks: [], keywords: [] };
+    try {
+      const st = statSync6(f.absPath);
+      size = st.size;
+      mtimeMs = st.mtimeMs;
+      if (size <= 256 * 1024) {
+        const content = readFileSync6(f.absPath, "utf8");
+        lineCount = content.split("\n").length;
+        meta2 = extractNoteMetadata(content);
+      }
+    } catch {
+    }
+    const workOp = workingMap.get(f.relPath);
+    const recOp = recentCommitOp.get(f.relPath);
+    const mutation = workOp || (recOp && recOp !== "deleted" ? recOp : "stable");
+    const live = Boolean(workOp);
+    const stat = workingNumstat.get(f.relPath) || (workOp === "added" ? { insertions: lineCount, deletions: 0 } : { insertions: 0, deletions: 0 });
+    const proposalsForFile = proposalCountByPath.get(f.relPath) || 0;
+    if (mutation === "added") addedCount += 1;
+    else if (mutation === "modified") modifiedCount += 1;
+    totalProposals += proposalsForFile;
+    const fId = `file:${f.relPath}`;
+    const node2 = addNode({
+      id: fId,
+      kind: "file",
+      label: basename4(f.relPath, ".md"),
+      relPath: f.relPath,
+      zone: cls.zone,
+      isL0: l0Set.has(f.relPath),
+      mutation,
+      live,
+      existsOnDisk: true,
+      insertions: stat.insertions,
+      deletions: stat.deletions,
+      lineCount,
+      size,
+      mtimeMs,
+      proposals: proposalsForFile,
+      depth: f.relPath.split("/").length,
+      parentId,
+      wikilinks: meta2.wikilinks,
+      history: (fileHistoryMap.get(f.relPath) || []).slice(0, 8)
+    });
+    fileNodes.push(node2);
+    const baseKey = basename4(f.relPath, ".md").toLowerCase();
+    fileByLowerName.set(baseKey, fId);
+    fileByLowerName.set(f.relPath.toLowerCase(), fId);
+    fileByLowerName.set(f.relPath.replace(/\.md$/i, "").toLowerCase(), fId);
+    edges.push({ id: `e:${parentId}->${fId}`, source: parentId, target: fId, kind: "tree" });
+    folderChildren.set(parentId, (folderChildren.get(parentId) || 0) + 1);
+    for (const kw of meta2.keywords) {
+      const k = kw.label.toLowerCase();
+      if (!keywordGlobal.has(k)) {
+        keywordGlobal.set(k, { label: kw.label, totalWeight: 0, files: /* @__PURE__ */ new Map() });
+      }
+      const entry = keywordGlobal.get(k);
+      entry.totalWeight += kw.weight;
+      entry.files.set(fId, (entry.files.get(fId) || 0) + kw.weight);
+    }
+  }
+  const ghostCandidates = /* @__PURE__ */ new Set();
+  for (const [relPath, op] of workingMap.entries()) {
+    if (op === "deleted" && isIncludedMarkdown(relPath, includeLegacy) && !diskPathSet.has(relPath)) {
+      ghostCandidates.add(relPath);
+    }
+  }
+  for (const snap of snapshots.slice(-4)) {
+    for (const ev of snap.events) {
+      if (ev.op === "deleted" && isIncludedMarkdown(ev.relPath, includeLegacy) && !diskPathSet.has(ev.relPath)) {
+        ghostCandidates.add(ev.relPath);
+      }
+    }
+  }
+  for (const relPath of ghostCandidates) {
+    const parentId = ensureFolderChain(relPath);
+    const cls = classifyPath(relPath);
+    const stat = workingNumstat.get(relPath) || { insertions: 0, deletions: 0 };
+    const fId = `file:${relPath}`;
+    deletedCount += 1;
+    addNode({
+      id: fId,
+      kind: "file",
+      label: basename4(relPath, ".md"),
+      relPath,
+      zone: cls.zone,
+      isL0: false,
+      mutation: "deleted",
+      live: workingMap.get(relPath) === "deleted",
+      existsOnDisk: false,
+      insertions: stat.insertions,
+      deletions: stat.deletions,
+      lineCount: 0,
+      size: 0,
+      mtimeMs: 0,
+      proposals: proposalCountByPath.get(relPath) || 0,
+      depth: relPath.split("/").length,
+      parentId,
+      wikilinks: [],
+      history: (fileHistoryMap.get(relPath) || []).slice(0, 8)
+    });
+    edges.push({ id: `e:${parentId}->${fId}`, source: parentId, target: fId, kind: "tree" });
+  }
+  for (const node2 of nodes) {
+    if (node2.kind !== "file") continue;
+    let curParent = node2.parentId;
+    while (curParent && nodeById.has(curParent)) {
+      const pNode = nodeById.get(curParent);
+      pNode.childCount = (pNode.childCount || 0) + 1;
+      if (node2.mutation === "added") pNode.hasAdded = true;
+      if (node2.mutation === "modified") pNode.hasModified = true;
+      if (node2.mutation === "deleted") pNode.hasDeleted = true;
+      if (node2.proposals > 0) pNode.proposals = (pNode.proposals || 0) + node2.proposals;
+      curParent = pNode.parentId;
+    }
+  }
+  const seenEdge = /* @__PURE__ */ new Set();
+  for (const fn of fileNodes) {
+    for (const target of fn.wikilinks || []) {
+      const norm = target.toLowerCase();
+      const targetId = fileByLowerName.get(norm) || fileByLowerName.get(`${norm}.md`);
+      if (targetId && targetId !== fn.id) {
+        const key = `${fn.id}=>${targetId}`;
+        if (!seenEdge.has(key)) {
+          seenEdge.add(key);
+          edges.push({ id: `wl:${key}`, source: fn.id, target: targetId, kind: "wikilink" });
+        }
+      }
+    }
+  }
+  const rankedKeywords = Array.from(keywordGlobal.values()).filter((k) => k.files.size >= 2 || k.totalWeight >= 6).sort((a, b) => b.files.size * 3 + b.totalWeight - (a.files.size * 3 + a.totalWeight)).slice(0, 28);
+  for (const kw of rankedKeywords) {
+    const kwId = `kw:${kw.label.toLowerCase()}`;
+    addNode({
+      id: kwId,
+      kind: "keyword",
+      label: kw.label,
+      relPath: "",
+      zone: "keyword",
+      mutation: "stable",
+      live: false,
+      count: kw.files.size,
+      depth: 99
+    });
+    for (const [fileId] of kw.files.entries()) {
+      edges.push({ id: `kw:${kwId}->${fileId}`, source: kwId, target: fileId, kind: "keyword" });
+    }
+  }
+  return {
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    gitAvailable,
+    includeLegacy,
+    stats: {
+      totalFiles: totalFilesCount,
+      added: addedCount,
+      modified: modifiedCount,
+      deleted: deletedCount,
+      proposals: totalProposals,
+      keywords: rankedKeywords.length,
+      commits: nonLiveSnaps.length
+    },
+    nodes,
+    edges,
+    snapshots
+  };
+}
+function parseUnifiedDiff(raw, maxLines = 180) {
+  const all = String(raw || "").split("\n");
+  const lines = [];
+  let insertions = 0;
+  let deletions = 0;
+  let inHunk = false;
+  for (const line of all) {
+    if (line.startsWith("@@")) {
+      inHunk = true;
+      if (lines.length < maxLines) lines.push({ type: "hunk", text: line });
+      continue;
+    }
+    if (!inHunk) continue;
+    if (line.startsWith("+") && !line.startsWith("+++")) {
+      insertions += 1;
+      if (lines.length < maxLines) lines.push({ type: "add", text: line });
+    } else if (line.startsWith("-") && !line.startsWith("---")) {
+      deletions += 1;
+      if (lines.length < maxLines) lines.push({ type: "del", text: line });
+    } else if (lines.length < maxLines) {
+      lines.push({ type: "ctx", text: line });
+    }
+  }
+  return {
+    lines,
+    insertions,
+    deletions,
+    truncated: lines.length >= maxLines && all.length > maxLines
+  };
+}
+async function getNodeDiff({ relPath, commitHash = "" } = {}) {
+  const vaultRoot = getVaultRoot();
+  if (!vaultRoot) throw new Error("Vault \u5C1A\u672A\u521D\u59CB\u5316");
+  const raw = String(relPath || "").trim();
+  if (!raw || raw.startsWith("/") || raw.includes("..")) {
+    throw new Error("\u8DEF\u5F84\u4E0D\u5408\u6CD5");
+  }
+  const { absPath, relPath: safeRel } = resolveVaultPath(raw);
+  if (isHiddenOrExcluded(safeRel)) {
+    throw new Error(`\u7981\u6B62\u8BBF\u95EE\u53D7\u4FDD\u62A4\u8DEF\u5F84\uFF1A${safeRel}`);
+  }
+  const hash = String(commitHash || "").trim();
+  if (hash && !/^[0-9a-f]{7,40}$/i.test(hash)) {
+    throw new Error("commitHash \u683C\u5F0F\u4E0D\u5408\u6CD5");
+  }
+  const existsOnDisk = existsSync6(absPath) && statSync6(absPath).isFile();
+  if (hash) {
+    const rawDiff = await runGit(vaultRoot, ["show", "--format=", "--unified=3", hash, "--", safeRel]);
+    const parsed = parseUnifiedDiff(rawDiff);
+    return {
+      relPath: safeRel,
+      commitHash: hash,
+      status: "commit",
+      existsOnDisk,
+      ...parsed
+    };
+  }
+  let tracked = false;
+  try {
+    await runGit(vaultRoot, ["ls-files", "--error-unmatch", "--", safeRel]);
+    tracked = true;
+  } catch {
+    tracked = false;
+  }
+  if (tracked) {
+    const workDiff = await runGit(vaultRoot, ["diff", "--unified=3", "HEAD", "--", safeRel]);
+    if (workDiff.trim()) {
+      const parsed = parseUnifiedDiff(workDiff);
+      return {
+        relPath: safeRel,
+        commitHash: "",
+        status: existsOnDisk ? "modified" : "deleted",
+        existsOnDisk,
+        ...parsed
+      };
+    }
+    const lastHash = (await runGit(vaultRoot, ["log", "-n", "1", "--format=%H", "--", safeRel])).trim();
+    if (lastHash) {
+      const lastDiff = await runGit(vaultRoot, ["show", "--format=", "--unified=3", lastHash, "--", safeRel]);
+      const parsed = parseUnifiedDiff(lastDiff);
+      if (parsed.lines.length > 0) {
+        return {
+          relPath: safeRel,
+          commitHash: lastHash,
+          status: "recent",
+          existsOnDisk,
+          ...parsed
+        };
+      }
+    }
+  }
+  if (existsOnDisk) {
+    const text = readFileSync6(absPath, "utf8");
+    const allLines = text.split("\n");
+    const slice = allLines.slice(0, 120);
+    const isAdded = !tracked;
+    return {
+      relPath: safeRel,
+      commitHash: "",
+      status: isAdded ? "added" : "stable",
+      existsOnDisk: true,
+      lines: slice.map((l) => ({ type: isAdded ? "add" : "ctx", text: isAdded ? `+ ${l}` : `  ${l}` })),
+      insertions: isAdded ? allLines.length : 0,
+      deletions: 0,
+      truncated: allLines.length > 120
+    };
+  }
+  return {
+    relPath: safeRel,
+    commitHash: "",
+    status: "deleted",
+    existsOnDisk: false,
+    lines: [],
+    insertions: 0,
+    deletions: 0,
+    truncated: false
+  };
+}
+
 // server/proposals_service.mjs
-import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync3, mkdirSync as mkdirSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, renameSync as renameSync3, statSync as statSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync3 } from "node:fs";
-import { tmpdir as tmpdir3 } from "node:os";
-import { join as join3 } from "node:path";
-var AUDIT_PY = join3(TOOLS_DIR, "audit.py");
-function sha256Text2(text) {
-  return createHash2("sha256").update(text, "utf8").digest("hex");
+import { createHash as createHash3 } from "node:crypto";
+import { existsSync as existsSync7, mkdirSync as mkdirSync5, readdirSync as readdirSync5, readFileSync as readFileSync7, renameSync as renameSync5, statSync as statSync7, unlinkSync as unlinkSync3, writeFileSync as writeFileSync5 } from "node:fs";
+import { join as join7 } from "node:path";
+function sha256Text3(text) {
+  return createHash3("sha256").update(text, "utf8").digest("hex");
 }
 function currentIsoWeek(date3 = /* @__PURE__ */ new Date()) {
   const d = new Date(Date.UTC(date3.getFullYear(), date3.getMonth(), date3.getDate()));
@@ -18083,11 +19722,6 @@ function currentIsoWeek(date3 = /* @__PURE__ */ new Date()) {
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   const weekNo = Math.ceil(((d - yearStart) / 864e5 + 1) / 7);
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
-}
-function writeTmpText(text) {
-  const p = join3(tmpdir3(), `mv-prop-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.md`);
-  writeFileSync3(p, text, "utf8");
-  return p;
 }
 function computeSimpleLineDiff(beforeText, afterText, maxLines = 120) {
   const a = String(beforeText ?? "").split("\n");
@@ -18202,17 +19836,17 @@ function computeProposedResult(currentText, proposal) {
 var ProposalsService = class {
   constructor(dataDir2) {
     this.dataDir = dataDir2;
-    this.proposalsDir = join3(dataDir2, "proposals");
+    this.proposalsDir = join7(dataDir2, "proposals");
   }
   _propPath(id) {
-    return join3(this.proposalsDir, `${id}.json`);
+    return join7(this.proposalsDir, `${id}.json`);
   }
   _saveProposalObj(obj) {
-    mkdirSync3(this.proposalsDir, { recursive: true });
+    mkdirSync5(this.proposalsDir, { recursive: true });
     const target = this._propPath(obj.id);
     const tmp = `${target}.tmp`;
-    writeFileSync3(tmp, JSON.stringify(obj, null, 2) + "\n", "utf8");
-    renameSync3(tmp, target);
+    writeFileSync5(tmp, JSON.stringify(obj, null, 2) + "\n", "utf8");
+    renameSync5(tmp, target);
   }
   _readProposalObj(id) {
     const cleanId = String(id || "").trim();
@@ -18220,10 +19854,10 @@ var ProposalsService = class {
       throw new Error("\u63D0\u6848 ID \u4E0D\u5408\u6CD5");
     }
     const p = this._propPath(cleanId);
-    if (!existsSync3(p)) {
+    if (!existsSync7(p)) {
       throw new Error(`\u63D0\u6848\u4E0D\u5B58\u5728\uFF1A${cleanId}`);
     }
-    return JSON.parse(readFileSync3(p, "utf8"));
+    return JSON.parse(readFileSync7(p, "utf8"));
   }
   createProposal({
     file,
@@ -18248,9 +19882,9 @@ var ProposalsService = class {
     if (!["patch", "append", "replace"].includes(mode)) {
       throw new Error(`\u4E0D\u652F\u6301\u7684\u53D8\u66F4\u6A21\u5F0F\uFF1A${mode}\uFF08\u4EC5\u652F\u6301 patch / append / replace\uFF09`);
     }
-    const exists = existsSync3(absPath) && statSync3(absPath).isFile();
-    const currentText = exists ? readFileSync3(absPath, "utf8") : "";
-    const baseSha256 = exists ? sha256Text2(currentText) : "";
+    const exists = existsSync7(absPath) && statSync7(absPath).isFile();
+    const currentText = exists ? readFileSync7(absPath, "utf8") : "";
+    const baseSha256 = exists ? sha256Text3(currentText) : "";
     if (mode === "patch") {
       if (!exists) throw new Error(`patch \u76EE\u6807\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${relPath}`);
       if (!find) throw new Error("patch \u6A21\u5F0F\u5FC5\u987B\u63D0\u4F9B\u975E\u7A7A\u7684 find \u7247\u6BB5");
@@ -18286,14 +19920,14 @@ var ProposalsService = class {
     return obj;
   }
   listProposals({ status = "all" } = {}) {
-    if (!existsSync3(this.proposalsDir)) {
+    if (!existsSync7(this.proposalsDir)) {
       return { pendingCount: 0, total: 0, items: [] };
     }
     const all = [];
-    for (const f of readdirSync2(this.proposalsDir)) {
+    for (const f of readdirSync5(this.proposalsDir)) {
       if (!f.endsWith(".json")) continue;
       try {
-        const obj = JSON.parse(readFileSync3(join3(this.proposalsDir, f), "utf8"));
+        const obj = JSON.parse(readFileSync7(join7(this.proposalsDir, f), "utf8"));
         if (obj && obj.id) all.push(obj);
       } catch {
       }
@@ -18308,8 +19942,8 @@ var ProposalsService = class {
       let diffLines = [];
       try {
         const { absPath } = resolveVaultPath(p.relPath);
-        const curText = existsSync3(absPath) ? readFileSync3(absPath, "utf8") : "";
-        const curSha = existsSync3(absPath) ? sha256Text2(curText) : "";
+        const curText = existsSync7(absPath) ? readFileSync7(absPath, "utf8") : "";
+        const curSha = existsSync7(absPath) ? sha256Text3(curText) : "";
         stale = Boolean(p.baseSha256 && curSha !== p.baseSha256);
         if (p.status === "pending") {
           const evalRes = computeProposedResult(curText, p);
@@ -18336,46 +19970,41 @@ var ProposalsService = class {
     if (p.status !== "pending") {
       throw new Error(`\u63D0\u6848\u72B6\u6001\u4E3A ${p.status}\uFF0C\u65E0\u6CD5\u91CD\u590D\u6279\u51C6`);
     }
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) throw new Error("Vault \u5C1A\u672A\u521D\u59CB\u5316");
     const { absPath } = resolveVaultPath(p.relPath);
-    const tmps = [];
-    try {
-      let res;
-      if (p.mode === "patch") {
-        const ftmp = writeTmpText(p.find);
-        const rtmp = writeTmpText(p.replace);
-        tmps.push(ftmp, rtmp);
-        const args = ["patch", "--file", absPath, "--find-file", ftmp, "--replace-file", rtmp];
-        if (p.baseSha256) args.push("--expect-sha256", p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      } else if (p.mode === "append") {
-        const ctmp = writeTmpText(p.content);
-        tmps.push(ctmp);
-        const args = ["append", "--file", absPath, "--content-file", ctmp];
-        if (p.baseSha256) args.push("--expect-sha256", p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      } else {
-        const ctmp = writeTmpText(p.content);
-        tmps.push(ctmp);
-        const args = ["replace", "--file", absPath, "--content-file", ctmp];
-        if (p.baseSha256) args.push("--expect-sha256", p.baseSha256);
-        res = await runPythonScript(VAULT_IO, args);
-      }
-      if (res.rc !== 0) {
-        throw new Error(res.out || "vault_io.py \u6267\u884C\u5931\u8D25");
-      }
-      p.status = "approved";
-      p.resolvedAt = (/* @__PURE__ */ new Date()).toISOString();
-      p.applyOutput = res.out;
-      this._saveProposalObj(p);
-      return { ok: true, proposal: p, message: res.out };
-    } finally {
-      for (const t of tmps) {
-        try {
-          unlinkSync2(t);
-        } catch {
-        }
-      }
+    let res;
+    if (p.mode === "patch") {
+      res = await ioPatch({
+        vaultRoot,
+        absPath,
+        find: p.find,
+        replace: p.replace,
+        expectSha256: p.baseSha256 || ""
+      });
+    } else if (p.mode === "append") {
+      res = await ioAppend({
+        vaultRoot,
+        absPath,
+        content: p.content,
+        expectSha256: p.baseSha256 || ""
+      });
+    } else {
+      res = await ioReplace({
+        vaultRoot,
+        absPath,
+        content: p.content,
+        expectSha256: p.baseSha256 || ""
+      });
     }
+    if (res.rc !== 0) {
+      throw new Error(res.out || "\u5E94\u7528\u63D0\u6848\u5931\u8D25");
+    }
+    p.status = "approved";
+    p.resolvedAt = (/* @__PURE__ */ new Date()).toISOString();
+    p.applyOutput = res.out;
+    this._saveProposalObj(p);
+    return { ok: true, proposal: p, message: res.out };
   }
   rejectProposal({ id, reason = "" }) {
     const p = this._readProposalObj(id);
@@ -18393,19 +20022,16 @@ var ProposalsService = class {
     if (p.status === "pending") {
       throw new Error("\u5F85\u5BA1\u9605\u63D0\u6848\u8BF7\u5148\u6279\u51C6\u6216\u62D2\u7EDD\uFF0C\u518D\u5220\u9664\u8BB0\u5F55");
     }
-    unlinkSync2(this._propPath(p.id));
+    unlinkSync3(this._propPath(p.id));
     return { ok: true, deleted: p.id };
   }
   async getAuditInbox({ days = 14 } = {}) {
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) {
+      return { currentWeek: currentIsoWeek(), readyCount: 0, ledger: { rows: [] }, evidence: { items: [] } };
+    }
     const d = Math.max(1, Math.min(Number(days) || 14, 90));
-    const [ledgerRes, evRes] = await Promise.all([
-      runPythonScript(AUDIT_PY, ["ledger"]),
-      runPythonScript(AUDIT_PY, ["evidence", "--days", String(d)])
-    ]);
-    if (ledgerRes.rc !== 0) throw new Error(`audit.py ledger \u5931\u8D25\uFF1A${ledgerRes.out}`);
-    if (evRes.rc !== 0) throw new Error(`audit.py evidence \u5931\u8D25\uFF1A${evRes.out}`);
-    const ledger = JSON.parse(ledgerRes.out);
-    const evidence = JSON.parse(evRes.out);
+    const { ledger, evidence } = ioAuditInbox({ vaultRoot, dataDir: this.dataDir, days: d });
     const rows = Array.isArray(ledger?.rows) ? ledger.rows : [];
     const readyCount = rows.filter((r) => Boolean(r.ready)).length;
     return {
@@ -18421,315 +20047,16 @@ var ProposalsService = class {
     if (!["closed", "deferred", "promoted"].includes(state)) {
       throw new Error(`\u65E0\u6548\u5904\u7F6E\u72B6\u6001\uFF1A${state}`);
     }
+    const vaultRoot = getVaultRoot();
+    if (!vaultRoot) throw new Error("Vault \u5C1A\u672A\u521D\u59CB\u5316");
     const targetWeek = String(week || "").trim() || currentIsoWeek();
-    const args = ["disposition", "--key", cleanKey, "--week", targetWeek, "--state", state];
-    if (String(note || "").trim()) {
-      args.push("--note", String(note).trim());
-    }
-    const res = await runPythonScript(AUDIT_PY, args);
-    if (res.rc !== 0) {
-      throw new Error(res.out || "audit.py disposition \u5931\u8D25");
-    }
-    return JSON.parse(res.out);
+    return ioDisposeCandidate({ vaultRoot, dataDir: this.dataDir, key: cleanKey, state, week: targetWeek, note });
   }
 };
 
-// server/search_timeline.mjs
-import { existsSync as existsSync4, readdirSync as readdirSync3, readFileSync as readFileSync4, statSync as statSync4, unlinkSync as unlinkSync3, writeFileSync as writeFileSync4 } from "node:fs";
-import { tmpdir as tmpdir4 } from "node:os";
-import { basename as basename2, join as join4, relative as relative2 } from "node:path";
-var PROTOCOL_PROJECTS = [
-  "MScGAH",
-  "COMP5511",
-  "COMP5541",
-  "AIH5501",
-  "AIH5571",
-  "AIH5904",
-  "AIH5035",
-  "CanvasBar",
-  "workflow",
-  "env",
-  "general"
-];
-var IGNORE_DIRS = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", "__pycache__", "_tools"]);
-var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-var MAX_READ_CHARS = 2e5;
-function parseFrontmatter(text) {
-  const m = text.match(/^---\n([\s\S]*?)\n---\n/);
-  if (!m) return {};
-  const meta2 = {};
-  for (const line of m[1].split("\n")) {
-    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
-    if (kv) meta2[kv[1]] = kv[2].trim();
-  }
-  return meta2;
-}
-function parseMetaComment(snippet) {
-  const meta2 = {};
-  const m = snippet.match(/<!--\s*m\s+(.*?)-->/);
-  if (!m) return meta2;
-  const kvRe = /([A-Za-z_][\w-]*)=([^\s]+)/g;
-  let match;
-  while ((match = kvRe.exec(m[1])) !== null) {
-    meta2[match[1]] = match[2];
-  }
-  return meta2;
-}
-function parseTimeComment(snippet) {
-  const m = snippet.match(/<!--\s*t\s+(\d{1,2}:\d{2})\s*-->/);
-  return m ? m[1].padStart(5, "0") : "";
-}
-function makeSnippet(text, terms) {
-  const lines = text.split("\n");
-  for (const raw of lines) {
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith("<!--") || trimmed === "---") continue;
-    const lower = trimmed.toLowerCase();
-    if (terms.length === 0 || terms.some((t) => lower.includes(t))) {
-      return trimmed.length > 140 ? `${trimmed.slice(0, 140)}\u2026` : trimmed;
-    }
-  }
-  return "";
-}
-function splitSectionsWithLine(text, fallbackTitle) {
-  const lines = text.split("\n");
-  const sections = [];
-  let curTitle = null;
-  let curStartLine = 1;
-  let buf = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (/^##\s+/.test(line)) {
-      if (curTitle !== null) {
-        sections.push({ title: curTitle, line: curStartLine, body: buf.join("\n") });
-      }
-      curTitle = line.replace(/^##\s+/, "").trim();
-      curStartLine = i + 1;
-      buf = [];
-    } else if (curTitle !== null) {
-      buf.push(line);
-    }
-  }
-  if (curTitle !== null) {
-    sections.push({ title: curTitle, line: curStartLine, body: buf.join("\n") });
-  }
-  if (sections.length > 0) return sections;
-  const h1 = text.match(/^#\s+(.+?)\s*$/m);
-  return [{ title: h1 ? h1[1].trim() : fallbackTitle, line: 1, body: text }];
-}
-function collectMarkdownFiles(scope) {
-  const results = [];
-  const walk = (absDir, relDir, defaultAgent, defaultScope) => {
-    if (!existsSync4(absDir)) return;
-    for (const ent of readdirSync3(absDir, { withFileTypes: true })) {
-      if (ent.name.startsWith(".") || IGNORE_DIRS.has(ent.name)) continue;
-      const r = relDir ? `${relDir}/${ent.name}` : ent.name;
-      const a = join4(absDir, ent.name);
-      if (ent.isDirectory()) {
-        walk(a, r, defaultAgent, defaultScope);
-      } else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md")) {
-        let agent = defaultAgent;
-        let date3 = "";
-        if (r.startsWith("01-Daily/")) {
-          const parts = r.split("/");
-          if (parts.length >= 4) {
-            agent = parts[1];
-            const stem = basename2(ent.name, ".md");
-            if (DATE_RE.test(stem)) date3 = stem;
-          }
-        } else if (r.startsWith("99-Legacy/03-Daily/")) {
-          const stem = basename2(ent.name, ".md");
-          if (DATE_RE.test(stem)) date3 = stem;
-          else if (DATE_RE.test(basename2(relDir))) date3 = basename2(relDir);
-        }
-        results.push({ absPath: a, relPath: r, agent, date: date3, bucket: defaultScope });
-      }
-    }
-  };
-  if (scope === "all" || scope === "daily") {
-    walk(join4(VAULT_ROOT, "01-Daily"), "01-Daily", "agy", "daily");
-  }
-  if (scope === "all" || scope === "core_reviews") {
-    walk(join4(VAULT_ROOT, "00-Core"), "00-Core", "core", "core_reviews");
-    walk(join4(VAULT_ROOT, "00-Agents"), "00-Agents", "core", "core_reviews");
-    walk(join4(VAULT_ROOT, "02-Reviews"), "02-Reviews", "review", "core_reviews");
-    const rootReadme = join4(VAULT_ROOT, "README.md");
-    if (existsSync4(rootReadme)) {
-      results.push({ absPath: rootReadme, relPath: "README.md", agent: "core", date: "", bucket: "core_reviews" });
-    }
-  }
-  if (scope === "all" || scope === "legacy") {
-    walk(join4(VAULT_ROOT, "99-Legacy"), "99-Legacy", "legacy", "legacy");
-  }
-  return results;
-}
-function cutoffDate(days) {
-  const n = Number(days);
-  if (!n || n <= 0) return "";
-  const d = /* @__PURE__ */ new Date();
-  d.setDate(d.getDate() - (n - 1));
-  return d.toISOString().slice(0, 10);
-}
-function searchVault({ query = "", scope = "all", agent = "all", project = "", days = 0, limit = 80 } = {}) {
-  const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const minDate = cutoffDate(days);
-  const projFilter = String(project || "").trim().toLowerCase();
-  const files = collectMarkdownFiles(scope);
-  const hits = [];
-  for (const f of files) {
-    if (agent !== "all" && f.agent !== agent) continue;
-    let text;
-    try {
-      text = readFileSync4(f.absPath, "utf8").slice(0, MAX_READ_CHARS);
-    } catch {
-      continue;
-    }
-    const fm = parseFrontmatter(text.slice(0, 4e3));
-    let fileDate = f.date;
-    if (!fileDate) {
-      const cand = (fm.updated || fm.date || "").slice(0, 10);
-      if (DATE_RE.test(cand)) fileDate = cand;
-      else {
-        try {
-          fileDate = new Date(statSync4(f.absPath).mtimeMs).toISOString().slice(0, 10);
-        } catch {
-          fileDate = "0000-00-00";
-        }
-      }
-    }
-    if (minDate && fileDate < minDate) continue;
-    const secs = splitSectionsWithLine(text, basename2(f.relPath, ".md"));
-    for (const sec of secs) {
-      const mMeta = parseMetaComment(sec.body.slice(0, 400));
-      const secProj = mMeta.project || fm.project || "-";
-      if (projFilter && !secProj.toLowerCase().includes(projFilter)) continue;
-      const haystack = `${f.relPath}
-${sec.title}
-${sec.body}`.toLowerCase();
-      if (terms.length > 0 && !terms.every((t) => haystack.includes(t))) continue;
-      const time3 = parseTimeComment(sec.body.slice(0, 400));
-      hits.push({
-        date: fileDate,
-        time: time3,
-        agent: f.agent,
-        project: secProj,
-        relPath: f.relPath,
-        title: sec.title,
-        line: sec.line,
-        snippet: makeSnippet(sec.body, terms) || "-"
-      });
-    }
-  }
-  hits.sort((a, b) => {
-    const da = `${a.date} ${a.time || "00:00"}`;
-    const db = `${b.date} ${b.time || "00:00"}`;
-    return db.localeCompare(da) || a.relPath.localeCompare(b.relPath);
-  });
-  const cap = Math.max(1, Math.min(Number(limit) || 80, 300));
-  return {
-    total: hits.length,
-    truncated: hits.length > cap,
-    items: hits.slice(0, cap)
-  };
-}
-function getDailyTimeline({ agent = "all", project = "", days = 30, limit = 100 } = {}) {
-  const dailyRoot = join4(VAULT_ROOT, "01-Daily");
-  const minDate = cutoffDate(days);
-  const projFilter = String(project || "").trim().toLowerCase();
-  const entries = [];
-  const discoveredProjects = new Set(PROTOCOL_PROJECTS);
-  const agentCounts = { agy: 0, workbuddy: 0, codebuddy: 0 };
-  if (existsSync4(dailyRoot)) {
-    for (const agentDir of readdirSync3(dailyRoot, { withFileTypes: true })) {
-      if (!agentDir.isDirectory()) continue;
-      const ag = agentDir.name;
-      const agPath = join4(dailyRoot, ag);
-      for (const monthDir of readdirSync3(agPath, { withFileTypes: true })) {
-        if (!monthDir.isDirectory() || !/^\d{4}-\d{2}$/.test(monthDir.name)) continue;
-        const mPath = join4(agPath, monthDir.name);
-        for (const f of readdirSync3(mPath, { withFileTypes: true })) {
-          if (!f.isFile() || !f.name.endsWith(".md")) continue;
-          const date3 = basename2(f.name, ".md");
-          if (!DATE_RE.test(date3)) continue;
-          if (minDate && date3 < minDate) continue;
-          const absPath = join4(mPath, f.name);
-          const relPath = relative2(VAULT_ROOT, absPath).replace(/\\/g, "/");
-          let text;
-          try {
-            text = readFileSync4(absPath, "utf8").slice(0, MAX_READ_CHARS);
-          } catch {
-            continue;
-          }
-          const fm = parseFrontmatter(text.slice(0, 2e3));
-          const secs = splitSectionsWithLine(text, date3);
-          for (const sec of secs) {
-            const mMeta = parseMetaComment(sec.body.slice(0, 400));
-            const time3 = parseTimeComment(sec.body.slice(0, 400));
-            const proj = mMeta.project || fm.project || "general";
-            if (proj && proj !== "-") discoveredProjects.add(proj);
-            if (agent !== "all" && ag !== agent) continue;
-            if (projFilter && !proj.toLowerCase().includes(projFilter)) continue;
-            if (ag in agentCounts) agentCounts[ag] += 1;
-            const cleanBody = sec.body.replace(/<!--[\s\S]*?-->/g, "").trim();
-            const excerpt = makeSnippet(cleanBody, []) || "(\u65E0\u6B63\u6587)";
-            entries.push({
-              date: date3,
-              time: time3,
-              agent: ag,
-              project: proj,
-              title: sec.title,
-              relPath,
-              line: sec.line,
-              excerpt,
-              body: cleanBody.length > 2400 ? `${cleanBody.slice(0, 2400)}
-\u2026[\u5DF2\u622A\u65AD\uFF0C\u70B9\u6253\u5F00\u67E5\u770B\u5168\u6587]` : cleanBody
-            });
-          }
-        }
-      }
-    }
-  }
-  entries.sort((a, b) => {
-    const ka = `${a.date} ${a.time || "00:00"}`;
-    const kb = `${b.date} ${b.time || "00:00"}`;
-    return kb.localeCompare(ka) || a.agent.localeCompare(b.agent);
-  });
-  const cap = Math.max(1, Math.min(Number(limit) || 100, 250));
-  return {
-    total: entries.length,
-    truncated: entries.length > cap,
-    agentCounts,
-    availableProjects: Array.from(discoveredProjects),
-    items: entries.slice(0, cap)
-  };
-}
-async function quickLogDaily({ agent = "agy", project = "general", title, body, date: date3, time: time3, dryRun = false }) {
-  const allowed = /* @__PURE__ */ new Set(["agy", "workbuddy", "codebuddy"]);
-  if (!allowed.has(agent)) {
-    throw new Error(`\u4E0D\u652F\u6301\u7684 agent\uFF1A${agent}`);
-  }
-  if (!String(title || "").trim()) throw new Error("\u4E3B\u9898\u6807\u9898\u4E0D\u80FD\u4E3A\u7A7A");
-  if (!String(body || "").trim()) throw new Error("\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A");
-  const tmp = join4(tmpdir4(), `mv-log-${process.pid}-${Date.now()}.md`);
-  writeFileSync4(tmp, String(body), "utf8");
-  try {
-    const args = ["log", "--agent", agent, "--project", String(project || "general"), "--title", String(title), "--body-file", tmp];
-    if (date3) args.push("--date", String(date3));
-    if (time3) args.push("--time", String(time3));
-    if (dryRun) args.push("--dry-run");
-    const { rc, out } = await runPythonScript(VAULT_IO, args);
-    return { ok: rc === 0, dryRun: Boolean(dryRun), message: out };
-  } finally {
-    try {
-      unlinkSync3(tmp);
-    } catch {
-    }
-  }
-}
-
 // server/watch_service.mjs
-import { createHash as createHash3 } from "node:crypto";
-import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync5, statSync as statSync5, watch } from "node:fs";
+import { createHash as createHash4 } from "node:crypto";
+import { existsSync as existsSync8, mkdirSync as mkdirSync6, readFileSync as readFileSync8, statSync as statSync8, watch } from "node:fs";
 var IGNORE_SEGMENTS = /* @__PURE__ */ new Set([".git", ".locks", ".obsidian", ".workbuddy", ".DS_Store", "__pycache__"]);
 function isIgnoredRel(relPath) {
   if (!relPath) return false;
@@ -18748,7 +20075,7 @@ var WatchService = class {
     this._watchers = [];
     this._timers = /* @__PURE__ */ new Map();
     try {
-      mkdirSync4(this.dataDir, { recursive: true });
+      mkdirSync6(this.dataDir, { recursive: true });
     } catch {
     }
     this._initWatchers();
@@ -18776,16 +20103,18 @@ var WatchService = class {
     }
   }
   _initWatchers() {
-    this._attachWatcher(this.vaultRoot, { recursive: true }, (_evt, filename) => {
-      const norm = filename.replace(/\\/g, "/");
-      if (isIgnoredRel(norm)) return;
-      this._debounceBump(`vault:${norm.startsWith("_tools/state/ledger.json") || norm.startsWith("01-Daily/") ? "vi" : "v"}`, () => {
-        this.bump("vault");
-        if (norm.includes("ledger.json") || norm.startsWith("01-Daily/")) {
-          this.bump("inbox");
-        }
+    if (this.vaultRoot) {
+      this._attachWatcher(this.vaultRoot, { recursive: true }, (_evt, filename) => {
+        const norm = filename.replace(/\\/g, "/");
+        if (isIgnoredRel(norm)) return;
+        this._debounceBump(`vault:${norm.startsWith("_tools/state/ledger.json") || norm.startsWith("01-Daily/") ? "vi" : "v"}`, () => {
+          this.bump("vault");
+          if (norm.includes("ledger.json") || norm.startsWith("01-Daily/")) {
+            this.bump("inbox");
+          }
+        });
       });
-    });
+    }
     this._attachWatcher(this.dataDir, { recursive: true }, (_evt, filename) => {
       const norm = filename.replace(/\\/g, "/");
       if (norm.endsWith(".tmp")) return;
@@ -18808,6 +20137,13 @@ var WatchService = class {
       }
     });
   }
+  rebindVaultRoot(nextRoot) {
+    this.vaultRoot = nextRoot || "";
+    this.close();
+    this._initWatchers();
+    this.bump("vault");
+    this.bump("inbox");
+  }
   bump(kind) {
     if (kind === "vault") this.vaultRev += 1;
     else if (kind === "hooks") this.hooksRev += 1;
@@ -18821,9 +20157,9 @@ var WatchService = class {
     if (rel) {
       try {
         const { absPath } = resolveVaultPath(rel);
-        if (existsSync5(absPath) && statSync5(absPath).isFile()) {
+        if (existsSync8(absPath) && statSync8(absPath).isFile()) {
           activeFileExists = true;
-          activeFileSha256 = createHash3("sha256").update(readFileSync5(absPath)).digest("hex");
+          activeFileSha256 = createHash4("sha256").update(readFileSync8(absPath)).digest("hex");
         }
       } catch {
         activeFileExists = false;
@@ -18856,7 +20192,7 @@ var WatchService = class {
 };
 
 // server/index.mjs
-var __dirname = dirname2(fileURLToPath(import.meta.url));
+var __dirname = dirname3(fileURLToPath(import.meta.url));
 var PLUGIN_ROOT = resolve2(__dirname, "..");
 var APP_URI = "ui://memory-vault/app.html";
 var APP_MIME = "text/html;profile=mcp-app";
@@ -18870,32 +20206,33 @@ function parseDataDirArg() {
   if (process.env.PLUGIN_DATA && process.env.PLUGIN_DATA.trim()) {
     return process.env.PLUGIN_DATA.trim();
   }
-  return join5(homedir2(), ".gemini", "antigravity", "plugin_data", "chester-workflow");
+  return join8(homedir3(), ".gemini", "antigravity", "plugin_data", "chester-workflow");
 }
 function resolveAppHtmlPath() {
   const override = process.env.MEMORY_VAULT_APP_HTML;
-  if (override && existsSync6(override)) return override;
-  return join5(PLUGIN_ROOT, "dist", "app.html");
+  if (override && existsSync9(override)) return override;
+  return join8(PLUGIN_ROOT, "dist", "app.html");
 }
 var dataDir = parseDataDirArg();
 process.env.PLUGIN_DATA = dataDir;
 process.env.PLUGIN_ROOT = PLUGIN_ROOT;
+initVaultConfigStore(dataDir);
 var vaultService = new VaultService(dataDir);
 var hooksService = new HooksService(PLUGIN_ROOT, dataDir);
 var proposalsService = new ProposalsService(dataDir);
-var watchService = new WatchService({ vaultRoot: VAULT_ROOT, pluginRoot: PLUGIN_ROOT, dataDir });
+var watchService = new WatchService({ vaultRoot: getVaultRoot() || "", pluginRoot: PLUGIN_ROOT, dataDir });
 var TOOLS = [
   // ---- Model-visible UI Entrypoint ----
   {
     name: "open_memory_vault",
     title: "Memory Vault",
-    description: "Open the full-page Memory Vault workspace to edit Memory Vault Markdown notes, browse cross-agent daily timelines, search the vault, and manage lifecycle hooks.",
+    description: "Open the full-page Memory Vault workspace to edit Markdown notes, explore the Memory Tree graph, review proposals & daily journals, and manage lifecycle hooks.",
     inputSchema: {
       type: "object",
       properties: {
         tab: {
           type: "string",
-          enum: ["vault", "inbox", "timeline", "hooks"],
+          enum: ["vault", "graph", "review", "settings"],
           description: "Optional initial tab to display."
         },
         file: {
@@ -18919,7 +20256,7 @@ var TOOLS = [
   {
     name: "vault_propose",
     title: "Vault Propose",
-    description: "Submit a staged change proposal (patch/append/replace) for 00-Core/ or 00-Agents/ rules into the Memory Vault review inbox for review.",
+    description: "Submit a staged change proposal (patch/append/replace) for 00-Core/ or 00-Agents/ rules into the Memory Vault review inbox for user approval.",
     inputSchema: {
       type: "object",
       properties: {
@@ -18940,7 +20277,7 @@ var TOOLS = [
   {
     name: "vault_log",
     title: "Vault Log",
-    description: "Append a structured daily log entry for AGY into 01-Daily/agy/YYYY-MM/YYYY-MM-DD.md via _tools/vault_io.py log (with flock).",
+    description: "Append a structured daily log entry into 01-Daily/agy/YYYY-MM/YYYY-MM-DD.md with atomic file locking.",
     inputSchema: {
       type: "object",
       properties: {
@@ -18957,7 +20294,7 @@ var TOOLS = [
   {
     name: "vault_search",
     title: "Vault Search",
-    description: "Stage-1 two-step search across Memory Vault daily logs (WorkBuddy & AGY) and/or 99-Legacy via _tools/vault_search.py find. Returns 1-line summaries only.",
+    description: "Stage-1 two-step search across Memory Vault daily logs and/or 99-Legacy. Returns 1-line summaries only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -18974,7 +20311,7 @@ var TOOLS = [
   {
     name: "vault_read",
     title: "Vault Read",
-    description: "Stage-2 single-section reader via _tools/vault_search.py read. Fetches only the matched heading section (capped at 3000 chars by default).",
+    description: "Stage-2 single-section reader. Fetches only the matched heading section (capped at 3000 chars by default).",
     inputSchema: {
       type: "object",
       properties: {
@@ -18988,13 +20325,13 @@ var TOOLS = [
   {
     name: "vault_status",
     title: "Vault Status",
-    description: "Check Memory Vault daily and legacy status via _tools/vault_io.py status.",
+    description: "Check Memory Vault status, file counts, and active root path.",
     inputSchema: { type: "object", properties: {} }
   },
   {
     name: "vault_append",
     title: "Vault Append",
-    description: "Append Markdown content to a writable file inside Memory Vault via _tools/vault_io.py append (blocks 99-Legacy and 01-Daily/workbuddy).",
+    description: "Append Markdown content to a writable file inside Memory Vault (blocks 99-Legacy and 01-Daily/workbuddy).",
     inputSchema: {
       type: "object",
       properties: {
@@ -19008,7 +20345,7 @@ var TOOLS = [
   {
     name: "vault_patch",
     title: "Vault Patch",
-    description: "Exact snippet replacement in a writable Memory Vault file via _tools/vault_io.py patch (blocks 99-Legacy and 01-Daily/workbuddy).",
+    description: "Exact snippet replacement in a writable Memory Vault file (blocks 99-Legacy and 01-Daily/workbuddy).",
     inputSchema: {
       type: "object",
       properties: {
@@ -19024,7 +20361,7 @@ var TOOLS = [
   {
     name: "vault_replace",
     title: "Vault Replace",
-    description: "Whole-file replacement in a writable Memory Vault file via _tools/vault_io.py replace (requires expect_sha256 when overwriting existing files; blocks 99-Legacy and 01-Daily/workbuddy).",
+    description: "Whole-file replacement in a writable Memory Vault file (requires expect_sha256 when overwriting existing files; blocks 99-Legacy and 01-Daily/workbuddy).",
     inputSchema: {
       type: "object",
       properties: {
@@ -19338,6 +20675,63 @@ var TOOLS = [
         type: "object",
         properties: { activeFileRelPath: { type: "string" } }
       }
+    },
+    {
+      name: "ui_get_memory_graph",
+      description: "App-only: build interactive Memory Tree and keyword graph with git mutation history.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          includeLegacy: { type: "boolean" },
+          maxCommits: { type: "number" }
+        }
+      }
+    },
+    {
+      name: "ui_get_node_diff",
+      description: "App-only: get structured git diff or preview for a vault note node.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          relPath: { type: "string" },
+          commitHash: { type: "string" }
+        },
+        required: ["relPath"]
+      }
+    },
+    {
+      name: "ui_get_vault_config",
+      description: "App-only: get active vault path, onboarding status, and suggested defaults.",
+      inputSchema: { type: "object", properties: {} }
+    },
+    {
+      name: "ui_init_vault",
+      description: "App-only: scaffold a brand-new Memory Vault at targetPath and activate it.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          vaultName: { type: "string" },
+          agents: { type: "array", items: { type: "string" } },
+          userName: { type: "string" },
+          userRole: { type: "string" },
+          initGit: { type: "boolean" }
+        }
+      }
+    },
+    {
+      name: "ui_link_vault",
+      description: "App-only: link an existing Markdown/Obsidian directory as Memory Vault.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          vaultName: { type: "string" },
+          agents: { type: "array", items: { type: "string" } },
+          addMissingDirs: { type: "boolean" }
+        },
+        required: ["targetPath"]
+      }
     }
   ].map((t) => ({
     ...t,
@@ -19358,7 +20752,7 @@ function legacyResult(res) {
   };
 }
 var server = new Server(
-  { name: "chester-workflow-vault", version: "2.0.0" },
+  { name: "chester-workflow-vault", version: "3.0.0" },
   { capabilities: { tools: {}, resources: {} } }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
@@ -19378,7 +20772,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     throw new Error(`Unknown resource: ${request.params.uri}`);
   }
   const htmlPath = resolveAppHtmlPath();
-  if (!existsSync6(htmlPath)) {
+  if (!existsSync9(htmlPath)) {
     throw new Error(`UI bundle missing at ${htmlPath}. Run npm run build:ui first.`);
   }
   return {
@@ -19386,7 +20780,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
       {
         uri: APP_URI,
         mimeType: APP_MIME,
-        text: readFileSync6(htmlPath, "utf8"),
+        text: readFileSync9(htmlPath, "utf8"),
         _meta: { ui: { prefersBorder: false } }
       }
     ]
@@ -19397,6 +20791,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const args = request.params.arguments || {};
   try {
     if (name === "open_memory_vault") {
+      const vaultConfig = getVaultConfig();
       const status = await vaultService.agentVaultStatus();
       const props = proposalsService.listProposals({ status: "pending" });
       let readyCandidatesCount = 0;
@@ -19406,10 +20801,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       } catch {
         readyCandidatesCount = 0;
       }
+      let initialTab = args.tab || "vault";
+      if (initialTab === "inbox" || initialTab === "timeline") initialTab = "review";
+      if (initialTab === "hooks") initialTab = "settings";
       const payload = {
-        initialTab: args.tab || "vault",
+        initialTab,
         initialFile: args.file || "",
         initialQuery: args.query || "",
+        needsOnboarding: vaultConfig.needsOnboarding,
+        vaultConfig,
         vaultStatus: status.out,
         draftCount: vaultService.listDraftRelPaths().size,
         pendingProposalsCount: props.pendingCount,
@@ -19449,9 +20849,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return legacyResult(res);
     }
     if (name === "ui_list_tree") {
+      if (!getVaultRoot()) {
+        return okJson({ tree: [], l0Paths: [], draftCount: 0, needsOnboarding: true });
+      }
       const l0Paths = hooksService.getL0FilePaths();
       const tree = vaultService.listTree({ includeTools: Boolean(args.includeTools), l0Paths });
-      return okJson({ tree, l0Paths, draftCount: vaultService.listDraftRelPaths().size });
+      return okJson({ tree, l0Paths, draftCount: vaultService.listDraftRelPaths().size, needsOnboarding: false });
     }
     if (name === "ui_read_file") {
       const data = vaultService.readFileForUi(args.relPath);
@@ -19565,6 +20968,37 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     if (name === "ui_get_sync_state") {
       return okJson(watchService.getSyncState({ activeFileRelPath: args.activeFileRelPath || "" }));
+    }
+    if (name === "ui_get_memory_graph") {
+      const l0Paths = hooksService.getL0FilePaths();
+      const proposals = proposalsService.listProposals({ status: "pending" }).items;
+      const graph = await buildMemoryGraph({
+        l0Paths,
+        proposals,
+        includeLegacy: Boolean(args.includeLegacy),
+        maxCommits: Number(args.maxCommits) || 16
+      });
+      return okJson(graph, `Memory graph built (${graph.stats.totalFiles} files, ${graph.stats.keywords} keywords).`);
+    }
+    if (name === "ui_get_node_diff") {
+      const diff = await getNodeDiff({
+        relPath: args.relPath,
+        commitHash: args.commitHash || ""
+      });
+      return okJson(diff, `Diff loaded for ${diff.relPath}`);
+    }
+    if (name === "ui_get_vault_config") {
+      return okJson(getVaultConfig());
+    }
+    if (name === "ui_init_vault") {
+      const cfg = await scaffoldNewVault(args);
+      watchService.rebindVaultRoot(cfg.vaultPath);
+      return okJson(cfg, `Vault initialized at ${cfg.vaultPath}`);
+    }
+    if (name === "ui_link_vault") {
+      const cfg = linkExistingVault(args);
+      watchService.rebindVaultRoot(cfg.vaultPath);
+      return okJson(cfg, `Vault linked to ${cfg.vaultPath}`);
     }
     return {
       content: [{ type: "text", text: `Unknown tool: ${name}` }],

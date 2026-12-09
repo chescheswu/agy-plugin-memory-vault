@@ -9,7 +9,6 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = resolve(__dirname, '..');
-const PYTHON_BIN = process.env.PYTHON_BIN || (existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python3');
 
 function checkBundle() {
   const htmlPath = join(PLUGIN_ROOT, 'dist', 'app.html');
@@ -20,17 +19,24 @@ function checkBundle() {
   const html = readFileSync(htmlPath, 'utf8');
   assert.ok(!/<script[^>]+src=["']https?:/i.test(html), 'Bundle must not reference external scripts');
   assert.ok(!/<link[^>]+href=["']https?:/i.test(html), 'Bundle must not reference external stylesheets');
-  console.log(`[PASS] Bundle check: ${size} bytes (< 2 MiB, zero external assets)`);
+
+  const serverBundlePath = join(PLUGIN_ROOT, 'dist', 'server.mjs');
+  assert.ok(existsSync(serverBundlePath), 'dist/server.mjs must exist');
+  const serverSize = statSync(serverBundlePath).size;
+  assert.ok(serverSize > 10_000, `dist/server.mjs unexpectedly small: ${serverSize}`);
+
+  console.log(`[PASS] Bundle check: app.html=${size} bytes (< 2 MiB, zero external assets), server.mjs=${serverSize} bytes`);
 }
 
-async function checkPythonHooksFailSafe(tempDataDir) {
-  // 1. Corrupt hooks_config.json -> pre_tool_guard.py must STILL deny rm -rf
+async function checkNodeHooksFailSafe(tempDataDir, vaultDir) {
+  // 1. Corrupt hooks_config.json -> pre_tool_guard.mjs must STILL deny rm -rf
   writeFileSync(join(tempDataDir, 'hooks_config.json'), '{bad json!!!', 'utf8');
-  const guardPath = join(PLUGIN_ROOT, 'scripts', 'pre_tool_guard.py');
+  const guardPath = join(PLUGIN_ROOT, 'scripts', 'pre_tool_guard.mjs');
+  const env = { ...process.env, PLUGIN_DATA: tempDataDir, MEMORY_VAULT_ROOT: vaultDir };
+  delete env.VAULT_ROOT;
+
   const res = await new Promise((resFn, rejFn) => {
-    const child = spawn(PYTHON_BIN, [guardPath, '--dry-run'], {
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PLUGIN_DATA: tempDataDir },
-    });
+    const child = spawn(process.execPath, [guardPath, '--dry-run'], { env });
     let out = '';
     child.stdout.on('data', (d) => { out += d.toString(); });
     child.on('error', rejFn);
@@ -38,25 +44,30 @@ async function checkPythonHooksFailSafe(tempDataDir) {
     child.stdin.write(JSON.stringify({ toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf /tmp/x' } } }));
     child.stdin.end();
   });
-  assert.equal(res.code, 0, 'pre_tool_guard.py exited non-zero on corrupt config');
+  assert.equal(res.code, 0, 'pre_tool_guard.mjs exited non-zero on corrupt config');
   const parsed = JSON.parse(res.out);
   assert.equal(parsed.decision, 'deny', 'Corrupt config must still deny rm -rf');
 
-  // 2. session_start.py --dry-run with corrupt config -> must fall back to default 3 L0 files
-  const ssPath = join(PLUGIN_ROOT, 'scripts', 'session_start.py');
-  const ssOut = await execFileAsync(PYTHON_BIN, [ssPath, '--dry-run'], {
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PLUGIN_DATA: tempDataDir },
-  });
+  // 2. session_start.mjs --dry-run with corrupt config -> must fall back to default 3 L0 files
+  const ssPath = join(PLUGIN_ROOT, 'scripts', 'session_start.mjs');
+  const ssOut = await execFileAsync(process.execPath, [ssPath, '--dry-run'], { env });
   const ssJson = JSON.parse(ssOut.stdout);
   assert.equal(ssJson.enabled, true);
   assert.ok(ssJson.files.length === 3, 'Default L0 fallback must have 3 files');
-  console.log('[PASS] Python hooks corrupt-config fail-safe verified');
+  console.log('[PASS] Pure-Node hooks corrupt-config fail-safe verified');
 }
 
 class McpStdioClient {
   constructor(dataDir) {
-    this.proc = spawn(process.execPath, [join(PLUGIN_ROOT, 'server', 'index.mjs'), `--data-dir=${dataDir}`], {
+    const bundledServer = join(PLUGIN_ROOT, 'dist', 'server.mjs');
+    const entry = existsSync(bundledServer) ? bundledServer : join(PLUGIN_ROOT, 'server', 'index.mjs');
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.MEMORY_VAULT_ROOT;
+    delete cleanEnv.VAULT_ROOT;
+
+    this.proc = spawn(process.execPath, [entry, `--data-dir=${dataDir}`], {
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: cleanEnv,
     });
     this.nextId = 1;
     this.pending = new Map();
@@ -95,15 +106,32 @@ class McpStdioClient {
 async function run() {
   checkBundle();
 
-  const tempDataDir = mkdtempSync(join(tmpdir(), 'mv-verify-'));
+  const tempDataDir = mkdtempSync(join(tmpdir(), 'mv-verify-data-'));
+  const tempVaultDir = mkdtempSync(join(tmpdir(), 'mv-verify-vault-'));
   const client = new McpStdioClient(tempDataDir);
 
   try {
-    await checkPythonHooksFailSafe(tempDataDir);
-    rmSync(join(tempDataDir, 'hooks_config.json'), { force: true });
-
     const init = await client.request('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'verify', version: '1.0.0' } });
     assert.equal(init.serverInfo.name, 'chester-workflow-vault');
+
+    // 1. Fresh-machine onboarding state check (before any vault is configured)
+    const freshCfg = await client.request('tools/call', { name: 'ui_get_vault_config', arguments: {} });
+    assert.equal(freshCfg.structuredContent.ready, false, 'Fresh install must report ready=false');
+    assert.equal(freshCfg.structuredContent.needsOnboarding, true, 'Fresh install must trigger onboarding');
+
+    // 2. Scaffold isolated vault via Setup Wizard API
+    const initVaultRes = await client.request('tools/call', {
+      name: 'ui_init_vault',
+      arguments: { targetPath: tempVaultDir, vaultName: 'OSS Verify Vault', agents: ['agy'], userName: 'Tester', initGit: true },
+    });
+    assert.equal(initVaultRes.structuredContent.ready, true);
+    assert.ok(existsSync(join(tempVaultDir, '00-Core', 'agent.md')), 'Scaffolded vault must create 00-Core/agent.md');
+    assert.ok(existsSync(join(tempVaultDir, '00-Core', 'protocol.md')), 'Scaffolded vault must create 00-Core/protocol.md');
+    assert.ok(existsSync(join(tempVaultDir, 'Welcome.md')), 'Scaffolded vault must create Welcome.md');
+
+    // 3. Test pure-Node hooks fail-safe against scaffolded vault
+    await checkNodeHooksFailSafe(tempDataDir, tempVaultDir);
+    rmSync(join(tempDataDir, 'hooks_config.json'), { force: true });
 
     const { tools } = await client.request('tools/list');
     const openTool = tools.find((t) => t.name === 'open_memory_vault');
@@ -113,8 +141,8 @@ async function run() {
       { type: 'global', title: 'Memory Vault' },
     ]);
 
-    for (const legacy of ['vault_log', 'vault_search', 'vault_read', 'vault_status', 'vault_append', 'vault_patch', 'vault_replace']) {
-      assert.ok(tools.some((t) => t.name === legacy), `Missing legacy tool: ${legacy}`);
+    for (const legacy of ['vault_log', 'vault_search', 'vault_read', 'vault_status', 'vault_append', 'vault_patch', 'vault_replace', 'vault_propose']) {
+      assert.ok(tools.some((t) => t.name === legacy), `Missing model tool: ${legacy}`);
     }
     const uiTreeTool = tools.find((t) => t.name === 'ui_list_tree');
     assert.deepEqual(uiTreeTool?._meta?.ui?.visibility, ['app']);
@@ -124,6 +152,24 @@ async function run() {
     const resRead = await client.request('resources/read', { uri: 'ui://memory-vault/app.html' });
     assert.equal(resRead.contents[0].mimeType, 'text/html;profile=mcp-app');
     assert.ok(resRead.contents[0].text.includes('Memory Vault'));
+
+    // 4. Seed daily logs so timeline, search, and Insights miner have recurring signals
+    await client.request('tools/call', {
+      name: 'vault_log',
+      arguments: {
+        project: 'workflow',
+        title: 'Initial Setup Verification',
+        body: 'Verified #workflow pure-Node engine and rule: always use vault_propose for core edits.',
+      },
+    });
+    await client.request('tools/call', {
+      name: 'vault_log',
+      arguments: {
+        project: 'workflow',
+        title: 'Second Session Checkpoint',
+        body: 'Recurring #workflow pitfall note: keep dist/app.html under 2 MiB.',
+      },
+    });
 
     // Model tools
     const statusRes = await client.request('tools/call', { name: 'vault_status', arguments: {} });
@@ -141,26 +187,15 @@ async function run() {
     const hasDotEntry = (nodes) => nodes.some((n) => n.name.startsWith('.') || (Array.isArray(n.children) && hasDotEntry(n.children)));
     assert.equal(hasDotEntry(treeRes.structuredContent.tree), false, 'Hidden dot-entries must not appear in tree');
 
-    const findFirstWritableFile = (nodes) => {
-      for (const n of nodes) {
-        if (n.kind === 'file' && !n.defaultReadOnly) return n.relPath;
-        if (n.kind === 'dir' && Array.isArray(n.children)) {
-          const hit = findFirstWritableFile(n.children);
-          if (hit) return hit;
-        }
-      }
-      return '00-Core/protocol.md';
-    };
-    const sampleFile = findFirstWritableFile(treeRes.structuredContent.tree);
+    const sampleFile = '00-Core/protocol.md';
+    const protoRes = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: sampleFile } });
+    assert.ok(protoRes.structuredContent.sha256.length === 64, 'ui_read_file must return sha256');
 
-    const readmeRes = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: sampleFile } });
-    assert.ok(readmeRes.structuredContent.sha256.length === 64, 'ui_read_file must return sha256');
-
-    const uiSearchRes = await client.request('tools/call', { name: 'ui_search', arguments: { query: 'Workflow', scope: 'all', limit: 5 } });
-    assert.ok(uiSearchRes.structuredContent.total >= 1, 'ui_search should find Workflow');
+    const uiSearchRes = await client.request('tools/call', { name: 'ui_search', arguments: { query: 'Memory', scope: 'all', limit: 5 } });
+    assert.ok(uiSearchRes.structuredContent.total >= 1, 'ui_search should find Memory');
 
     const tlRes = await client.request('tools/call', { name: 'ui_daily_timeline', arguments: { days: 0, limit: 5 } });
-    assert.ok(Array.isArray(tlRes.structuredContent.items), 'ui_daily_timeline must return items');
+    assert.ok(Array.isArray(tlRes.structuredContent.items) && tlRes.structuredContent.items.length >= 2, 'ui_daily_timeline must return seeded items');
 
     const hooksState = await client.request('tools/call', { name: 'ui_get_hooks_state', arguments: {} });
     assert.equal(hooksState.structuredContent.config.sessionStart.files.length, 3);
@@ -182,7 +217,7 @@ async function run() {
         enabled: true,
         matchMode: 'prefix',
         workspacePattern: '/tmp/demo-project',
-        files: ['00-Core/notes.md', '00-Core/agent.md'], // agent.md is duplicate of base
+        files: ['Welcome.md', '00-Core/agent.md'], // agent.md is duplicate of base
       },
       {
         id: 'r-regex',
@@ -190,7 +225,7 @@ async function run() {
         enabled: true,
         matchMode: 'regex',
         workspacePattern: 'demo-project$',
-        files: ['README.md'],
+        files: ['Welcome.md'],
       },
     ];
     const condHit = await client.request('tools/call', {
@@ -202,8 +237,7 @@ async function run() {
     const dupEntry = condHit.structuredContent.files.find((f) => f.source === 'rule:Demo Prefix' && f.path === '00-Core/agent.md');
     assert.equal(dupEntry?.deduplicated, true, 'Base L0 file must be deduplicated when matched in conditional rule');
 
-    // Proposals & Audit Inbox tests (zero real vault mutation)
-    assert.ok(tools.some((t) => t.name === 'vault_propose'), 'vault_propose model tool must exist');
+    // Proposals & Audit Inbox tests
     const propCreate = await client.request('tools/call', {
       name: 'vault_propose',
       arguments: {
@@ -226,7 +260,7 @@ async function run() {
 
     const badLegacyProp = await client.request('tools/call', {
       name: 'vault_propose',
-      arguments: { file: '99-Legacy/00-Index/README.md', mode: 'append', title: 'Bad', rationale: 'Bad', content: 'x' },
+      arguments: { file: '99-Legacy/archive.md', mode: 'append', title: 'Bad', rationale: 'Bad', content: 'x' },
     });
     assert.equal(badLegacyProp.isError, true, 'vault_propose must reject 99-Legacy');
 
@@ -239,21 +273,25 @@ async function run() {
     const auditInbox = await client.request('tools/call', { name: 'ui_get_audit_inbox', arguments: { days: 14 } });
     assert.ok(Array.isArray(auditInbox.structuredContent.ledger.rows), 'audit ledger rows must be array');
     assert.ok(Array.isArray(auditInbox.structuredContent.evidence.items), 'audit evidence items must be array');
+    assert.ok(auditInbox.structuredContent.ledger.rows.length > 0, 'Insights miner must return recurring rows');
+
+    assert.ok(existsSync(join(PLUGIN_ROOT, 'skills', 'memory-vault-adapter', 'SKILL.md')), 'Agent adapter skill must exist');
+    assert.ok(existsSync(join(PLUGIN_ROOT, 'rules', 'AGENTS.md')), 'Plugin AGENTS.md rules must exist');
 
     const g1 = await client.request('tools/call', { name: 'ui_test_pre_tool_guard', arguments: { toolName: 'run_command', commandLine: 'rm -rf /tmp/x' } });
     assert.equal(g1.structuredContent.decision, 'deny');
-    const g2 = await client.request('tools/call', { name: 'ui_test_pre_tool_guard', arguments: { toolName: 'write_file', filePath: join(process.env.VAULT_ROOT || '/', 'README.md') } });
+    const g2 = await client.request('tools/call', { name: 'ui_test_pre_tool_guard', arguments: { toolName: 'write_file', filePath: join(tempVaultDir, 'Welcome.md') } });
     assert.equal(g2.structuredContent.decision, 'deny');
     const g3 = await client.request('tools/call', { name: 'ui_test_pre_tool_guard', arguments: { toolName: 'run_command', commandLine: 'ls -la' } });
     assert.equal(g3.structuredContent.decision, 'ask');
 
-    // Security & boundary checks (zero real vault mutation)
+    // Security & boundary checks
     const travRes = await client.request('tools/call', { name: 'ui_read_file', arguments: { relPath: '../../etc/passwd' } });
     assert.equal(travRes.isError, true, 'Path traversal must be rejected');
 
     const roSave = await client.request('tools/call', {
       name: 'ui_save_file',
-      arguments: { relPath: '99-Legacy/00-Index/README.md', content: '# test', unlockReadOnly: false },
+      arguments: { relPath: '99-Legacy/archive.md', content: '# test', unlockReadOnly: false },
     });
     assert.equal(roSave.isError, true, 'Locked 99-Legacy save must be rejected');
 
@@ -277,7 +315,7 @@ async function run() {
     assert.ok(sync0.structuredContent.hooksRev >= 1);
     assert.ok(sync0.structuredContent.inboxRev >= 1);
     assert.equal(sync0.structuredContent.activeFileExists, true);
-    assert.equal(sync0.structuredContent.activeFileSha256, readmeRes.structuredContent.sha256);
+    assert.equal(sync0.structuredContent.activeFileSha256, protoRes.structuredContent.sha256);
 
     await client.request('tools/call', {
       name: 'vault_propose',
@@ -293,10 +331,27 @@ async function run() {
     const sync2 = await client.request('tools/call', { name: 'ui_get_sync_state', arguments: {} });
     assert.ok(sync2.structuredContent.hooksRev > sync1.structuredContent.hooksRev, 'hooksRev must bump after ui_save_hooks_config');
 
+    // Memory Tree Graph & Diff tests
+    const graphRes = await client.request('tools/call', { name: 'ui_get_memory_graph', arguments: { maxCommits: 8 } });
+    assert.ok(Array.isArray(graphRes.structuredContent.nodes), 'ui_get_memory_graph must return nodes array');
+    assert.ok(graphRes.structuredContent.nodes.some((n) => n.id === 'root' && n.kind === 'root'), 'Memory graph must include root node');
+    assert.ok(graphRes.structuredContent.nodes.some((n) => n.kind === 'file'), 'Memory graph must include file nodes');
+    assert.ok(Array.isArray(graphRes.structuredContent.edges) && graphRes.structuredContent.edges.length > 0, 'Memory graph must include edges');
+    assert.ok(typeof graphRes.structuredContent.stats?.totalFiles === 'number', 'Memory graph stats must include totalFiles');
+    assert.ok(Array.isArray(graphRes.structuredContent.snapshots), 'Memory graph must include snapshots array');
+
+    const diffRes = await client.request('tools/call', { name: 'ui_get_node_diff', arguments: { relPath: sampleFile } });
+    assert.equal(diffRes.structuredContent.relPath, sampleFile);
+    assert.ok(Array.isArray(diffRes.structuredContent.lines), 'ui_get_node_diff must return lines array');
+
+    const badDiffRes = await client.request('tools/call', { name: 'ui_get_node_diff', arguments: { relPath: '../../etc/passwd' } });
+    assert.equal(badDiffRes.isError, true, 'ui_get_node_diff must reject path traversal');
+
     console.log('[PASS] All MCP stdio integration & security boundary tests passed!');
   } finally {
     client.close();
     rmSync(tempDataDir, { recursive: true, force: true });
+    rmSync(tempVaultDir, { recursive: true, force: true });
   }
 }
 

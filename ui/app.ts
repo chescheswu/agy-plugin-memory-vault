@@ -4,18 +4,19 @@ import {
   applyHostFonts,
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
+import { createCommandPalette } from './command_palette.js';
 import {
   createMarkdownEditor,
   extractFrontmatterClient,
-  extractOutlineClient,
   type MarkdownEditorHandle,
-  type OutlineHeading,
   renderMarkdownPreview,
 } from './editor.js';
 import { createHooksPanelController } from './hooks_panel.js';
 import { ICONS } from './icons.js';
-import { createInboxPanelController } from './inbox_panel.js';
-import { createTimelineController } from './timeline.js';
+import { createMemoryTreeController } from './memory_tree.js';
+import { createOnboardingController } from './onboarding.js';
+import { createReviewPanelController } from './review_panel.js';
+import { infoTipHtml, initInfoTooltips } from './tooltip.js';
 
 interface TreeNode {
   kind: 'dir' | 'file';
@@ -53,20 +54,17 @@ function esc(s: string): string {
 const app = new App({ name: 'Memory Vault', version: '2.0.0' }, {});
 
 const isMobile = () => window.innerWidth < 768;
-const isTablet = () => window.innerWidth < 1024;
 
-let activeTab: 'vault' | 'inbox' | 'timeline' | 'hooks' = 'vault';
+let activeTab: 'vault' | 'graph' | 'review' | 'settings' = 'vault';
 let includeTools = false;
 let treeData: TreeNode[] = [];
 let l0Paths: string[] = [];
 let expandedDirs = new Set<string>(['00-Core', '00-Agents', '01-Daily', '02-Reviews']);
-let viewMode: 'source' | 'split' | 'preview' = isMobile() ? 'preview' : 'split';
-let showOutline = !isTablet();
+let viewMode: 'source' | 'split' | 'preview' = 'preview';
+let showSidebar = true;
 let mobileSidebarOpen = false;
-let mobileOutlineOpen = false;
 let draftCount = 0;
 let sidebarWidth = 256;
-let outlineWidth = 205;
 
 let activeDoc: ActiveDoc | null = null;
 let editorHandle: MarkdownEditorHandle | null = null;
@@ -75,13 +73,15 @@ let previewTimer: number | null = null;
 
 let rootEl: HTMLElement;
 let vaultContainer: HTMLElement;
-let inboxContainer: HTMLElement;
-let timelineContainer: HTMLElement;
-let hooksContainer: HTMLElement;
+let graphContainer: HTMLElement;
+let reviewContainer: HTMLElement;
+let settingsContainer: HTMLElement;
+let onboardingOverlay: HTMLElement;
 
-let inboxCtrl: ReturnType<typeof createInboxPanelController>;
-let timelineCtrl: ReturnType<typeof createTimelineController>;
+let memoryTreeCtrl: ReturnType<typeof createMemoryTreeController>;
+let reviewCtrl: ReturnType<typeof createReviewPanelController>;
 let hooksCtrl: ReturnType<typeof createHooksPanelController>;
+let commandPalette: ReturnType<typeof createCommandPalette>;
 
 function showToast(msg: string) {
   document.querySelectorAll('.mv-toast').forEach((el) => el.remove());
@@ -160,7 +160,6 @@ async function openFile(relPath: string, targetLine = 0) {
 
     if (isMobile()) {
       mobileSidebarOpen = false;
-      mobileOutlineOpen = false;
       if (viewMode === 'split') viewMode = 'preview';
     }
     switchTab('vault');
@@ -169,18 +168,18 @@ async function openFile(relPath: string, targetLine = 0) {
       editorHandle.scrollToLine(targetLine);
     }
   } catch (err) {
-    showToast(`打开失败：${(err as Error).message}`);
+    showToast(`Failed to open note: ${(err as Error).message}`);
   }
 }
 
 async function saveCurrentFile(forceOverwrite = false) {
   if (!activeDoc) return;
   if (activeDoc.defaultReadOnly && !activeDoc.unlocked) {
-    showToast('当前处于保护区只读状态，请先点击「临时解锁本次编辑」');
+    showToast('This note is read-only. Click Unlock Editing first.');
     return;
   }
   if (!activeDoc.content.trim()) {
-    showToast('正文不能为空（vault_io.py 拒绝空文件）');
+    showToast('Note content cannot be empty.');
     return;
   }
 
@@ -196,13 +195,13 @@ async function saveCurrentFile(forceOverwrite = false) {
       activeDoc.conflict = {
         diskContent: String(res.diskContent || ''),
         diskSha256: String(res.diskSha256 || ''),
-        message: String(res.message || 'SHA 冲突'),
+        message: String(res.message || 'Note changed elsewhere'),
       };
       renderVaultArea();
       return;
     }
     if (!res.ok) {
-      showToast(`保存失败：${String(res.message || '未知错误')}`);
+      showToast(`Failed to save: ${String(res.message || 'Unknown error')}`);
       return;
     }
     activeDoc.sha256 = String(res.sha256);
@@ -210,11 +209,11 @@ async function saveCurrentFile(forceOverwrite = false) {
     activeDoc.dirty = false;
     activeDoc.draftNotice = null;
     activeDoc.conflict = null;
-    showToast(`已保存 ${activeDoc.relPath}`);
+    showToast(`Saved ${activeDoc.relPath}`);
     void loadTree();
     renderVaultArea();
   } catch (err) {
-    showToast(`保存失败：${(err as Error).message}`);
+    showToast(`Failed to save: ${(err as Error).message}`);
   }
 }
 
@@ -244,7 +243,7 @@ async function discardDraftForActive() {
   activeDoc.content = activeDoc.diskContent;
   activeDoc.dirty = false;
   activeDoc.draftNotice = null;
-  showToast('已丢弃草稿，恢复磁盘内容');
+  showToast('Discarded unsaved edits');
   void loadTree();
   renderVaultArea();
 }
@@ -293,12 +292,12 @@ function openDiffModal(diskText: string, localText: string) {
     const a = dLines[i];
     const b = lLines[i];
     if (a === b) continue;
-    if (a !== undefined) diffRows.push(`- [磁盘:${i + 1}] ${a}`);
-    if (b !== undefined) diffRows.push(`+ [本地:${i + 1}] ${b}`);
+    if (a !== undefined) diffRows.push(`- [Saved:${i + 1}] ${a}`);
+    if (b !== undefined) diffRows.push(`+ [Yours:${i + 1}] ${b}`);
   }
   openSimpleModal({
-    title: '冲突行级对比（磁盘最新 vs 当前编辑）',
-    bodyHtml: `<div class="mv-code-box">${esc(diffRows.join('\n') || '(无差异)')}</div>`,
+    title: 'Compare Changes (Saved vs. Yours)',
+    bodyHtml: `<div class="mv-code-box">${esc(diffRows.join('\n') || '(No differences)')}</div>`,
     confirmText: 'Close',
     onConfirm: () => {},
   });
@@ -366,8 +365,8 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       e.stopPropagation();
       const parentRelDir = btn.getAttribute('data-new-file') || '';
       openSimpleModal({
-        title: `新建 Markdown 文件 (${parentRelDir || '/'})`,
-        bodyHtml: `<input class="mv-input" id="nf-name" placeholder="例如：notes.md" style="width:100%;" />`,
+        title: `New Note (${parentRelDir || '/'})`,
+        bodyHtml: `<input class="mv-input" id="nf-name" placeholder="e.g. notes.md" style="width:100%;" />`,
         confirmText: 'Create',
         onConfirm: async (m) => {
           const name = (m.querySelector('#nf-name') as HTMLInputElement).value.trim();
@@ -377,7 +376,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
             await loadTree();
             await openFile(String(res.relPath));
           } catch (err) {
-            showToast(`创建失败：${(err as Error).message}`);
+            showToast(`Failed to create: ${(err as Error).message}`);
           }
         },
       });
@@ -389,8 +388,8 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       e.stopPropagation();
       const parentRelDir = btn.getAttribute('data-new-dir') || '';
       openSimpleModal({
-        title: `新建文件夹 (${parentRelDir || '/'})`,
-        bodyHtml: `<input class="mv-input" id="nd-name" placeholder="文件夹名称" style="width:100%;" />`,
+        title: `New Folder (${parentRelDir || '/'})`,
+        bodyHtml: `<input class="mv-input" id="nd-name" placeholder="Folder name" style="width:100%;" />`,
         confirmText: 'Create',
         onConfirm: async (m) => {
           const name = (m.querySelector('#nd-name') as HTMLInputElement).value.trim();
@@ -400,7 +399,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
             expandedDirs.add(parentRelDir ? `${parentRelDir}/${name}` : name);
             await loadTree();
           } catch (err) {
-            showToast(`创建失败：${(err as Error).message}`);
+            showToast(`Failed to create: ${(err as Error).message}`);
           }
         },
       });
@@ -413,7 +412,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       const relPath = btn.getAttribute('data-ren')!;
       const curName = relPath.split('/').pop() || '';
       openSimpleModal({
-        title: `重命名 ${relPath}`,
+        title: `Rename ${relPath}`,
         bodyHtml: `<input class="mv-input" id="rn-name" value="${esc(curName)}" style="width:100%;" />`,
         confirmText: 'Rename',
         onConfirm: async (m) => {
@@ -430,7 +429,7 @@ function bindTreeEvents(treeRoot: HTMLElement) {
               await openFile(String(res.newRelPath));
             }
           } catch (err) {
-            showToast(`重命名失败：${(err as Error).message}`);
+            showToast(`Failed to rename: ${(err as Error).message}`);
           }
         },
       });
@@ -443,10 +442,10 @@ function bindTreeEvents(treeRoot: HTMLElement) {
       const relPath = btn.getAttribute('data-trash')!;
       const isL0 = btn.getAttribute('data-isl0') === '1';
       openSimpleModal({
-        title: '确认移入废纸篓 (/usr/bin/trash)',
+        title: 'Move to Trash',
         bodyHtml: `
-          <div>确定将 <code>${esc(relPath)}</code> 移入系统废纸篓吗？</div>
-          ${isL0 ? '<div class="mv-banner danger" style="margin-top:8px;">警告：此文件当前位于 SessionStart L0 注入清单中，删除后会导致 L0 注入提示缺失！</div>' : ''}
+          <div>Move <code>${esc(relPath)}</code> to the Trash?</div>
+          ${isL0 ? '<div class="mv-banner danger" style="margin-top:8px;">Note: This file is in your Startup Notes list. Removing it will stop it from loading at startup.</div>' : ''}
         `,
         confirmText: 'Move to Trash',
         danger: true,
@@ -457,11 +456,11 @@ function bindTreeEvents(treeRoot: HTMLElement) {
               unlockReadOnly: activeDoc?.relPath === relPath ? activeDoc.unlocked : false,
             });
             if (activeDoc?.relPath === relPath) activeDoc = null;
-            showToast(`已移入废纸篓：${relPath}`);
+            showToast(`Moved to Trash: ${relPath}`);
             await loadTree();
             renderVaultArea();
           } catch (err) {
-            showToast(`操作失败：${(err as Error).message}`);
+            showToast(`Action failed: ${(err as Error).message}`);
           }
         },
       });
@@ -485,36 +484,12 @@ function refreshLiveMetadataAndPreview() {
     fmEl.innerHTML = fields.map((f) => `<span class="mv-fm-chip">${esc(f.key)}: ${esc(f.value)}</span>`).join('');
   }
 
-  const outlineEl = vaultContainer.querySelector('#mv-outline-list') as HTMLElement | null;
-  if (outlineEl) {
-    const headings: OutlineHeading[] = extractOutlineClient(activeDoc.content);
-    outlineEl.innerHTML =
-      headings.length === 0
-        ? '<div class="mv-empty" style="padding:16px;">无标题大纲</div>'
-        : headings
-            .map(
-              (h) =>
-                `<button class="mv-outline-item" data-oline="${h.line}" style="padding-left:${6 + (h.level - 1) * 12}px;">${esc(h.text)}</button>`
-            )
-            .join('');
-    outlineEl.querySelectorAll('[data-oline]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const ln = Number(b.getAttribute('data-oline'));
-        editorHandle?.scrollToLine(ln);
-        if (isTablet()) {
-          mobileOutlineOpen = false;
-          syncMobileDrawers();
-        }
-      });
-    });
-  }
-
   const statusEl = vaultContainer.querySelector('#mv-doc-stats') as HTMLElement | null;
   if (statusEl) {
     const chars = activeDoc.content.length;
     const lines = activeDoc.content.split('\n').length;
     const tokens = Math.ceil(chars / 2.2);
-    statusEl.textContent = `${lines} 行 · ${chars} 字符 · ~${tokens} tokens`;
+    statusEl.textContent = `${lines} lines · ${chars} chars`;
   }
 
   const previewEl = vaultContainer.querySelector('#mv-preview-wrap') as HTMLElement | null;
@@ -526,10 +501,10 @@ function refreshLiveMetadataAndPreview() {
           if (res.found && res.relPath) {
             void openFile(String(res.relPath));
           } else {
-            showToast(`未找到双链目标：[[${target}]]`);
+            showToast(`Note not found: [[${target}]]`);
           }
         } catch (err) {
-          showToast(`解析双链失败：${(err as Error).message}`);
+          showToast(`Failed to open link: ${(err as Error).message}`);
         }
       },
       onExternalLink: (url) => {
@@ -545,7 +520,7 @@ function formatBreadcrumb(relPath: string): string {
   return `<span class="mv-bc-dir">${esc(relPath.slice(0, idx + 1))}</span><span class="mv-bc-file">${esc(relPath.slice(idx + 1))}</span>`;
 }
 
-function attachResizer(handle: HTMLElement | null, target: HTMLElement | null, side: 'left' | 'right') {
+function attachResizer(handle: HTMLElement | null, target: HTMLElement | null) {
   if (!handle || !target) return;
   handle.addEventListener('mousedown', (e) => {
     e.preventDefault();
@@ -554,13 +529,8 @@ function attachResizer(handle: HTMLElement | null, target: HTMLElement | null, s
     handle.classList.add('dragging');
     const onMove = (ev: MouseEvent) => {
       const delta = ev.clientX - startX;
-      if (side === 'left') {
-        sidebarWidth = Math.max(180, Math.min(440, Math.round(startW + delta)));
-        target.style.width = `${sidebarWidth}px`;
-      } else {
-        outlineWidth = Math.max(160, Math.min(340, Math.round(startW - delta)));
-        target.style.width = `${outlineWidth}px`;
-      }
+      sidebarWidth = Math.max(180, Math.min(440, Math.round(startW + delta)));
+      target.style.width = `${sidebarWidth}px`;
     };
     const onUp = () => {
       handle.classList.remove('dragging');
@@ -574,20 +544,32 @@ function attachResizer(handle: HTMLElement | null, target: HTMLElement | null, s
 
 function syncMobileDrawers() {
   const sidebarEl = document.getElementById('mv-sidebar');
-  const outlineEl = document.getElementById('mv-outline');
   const backdropEl = document.getElementById('mv-drawer-backdrop');
   const drawerBtn = document.getElementById('mv-mobile-drawer-btn');
   sidebarEl?.classList.toggle('is-open', mobileSidebarOpen);
-  outlineEl?.classList.toggle('is-open', mobileOutlineOpen);
-  backdropEl?.classList.toggle('is-open', mobileSidebarOpen || mobileOutlineOpen);
+  backdropEl?.classList.toggle('is-open', mobileSidebarOpen);
   drawerBtn?.setAttribute('aria-expanded', String(mobileSidebarOpen));
 }
 
 function closeMobileDrawers() {
-  if (!mobileSidebarOpen && !mobileOutlineOpen) return;
+  if (!mobileSidebarOpen) return;
   mobileSidebarOpen = false;
-  mobileOutlineOpen = false;
   syncMobileDrawers();
+}
+
+function openNewNoteModal() {
+  openSimpleModal({
+    title: 'New Note',
+    bodyHtml: `<input class="mv-input" id="rn-root-f" placeholder="note-name.md" style="width:100%;" />`,
+    confirmText: 'Create',
+    onConfirm: async (m) => {
+      const name = (m.querySelector('#rn-root-f') as HTMLInputElement).value.trim();
+      if (!name) return;
+      const res = await callServerTool('ui_create_entry', { parentRelDir: '', name, kind: 'file' });
+      await loadTree();
+      await openFile(String(res.relPath));
+    },
+  });
 }
 
 function renderVaultArea() {
@@ -598,44 +580,49 @@ function renderVaultArea() {
 
   const readOnly = activeDoc ? activeDoc.defaultReadOnly && !activeDoc.unlocked : true;
   const isL0 = activeDoc ? l0Paths.includes(activeDoc.relPath) : false;
-  const renderOutline = Boolean(activeDoc && (showOutline || isTablet()));
 
   vaultContainer.innerHTML = `
     <div class="mv-vault-layout">
-      <div class="mv-drawer-backdrop ${mobileSidebarOpen || mobileOutlineOpen ? 'is-open' : ''}" id="mv-drawer-backdrop"></div>
-      <aside class="mv-sidebar ${mobileSidebarOpen ? 'is-open' : ''}" id="mv-sidebar" style="width:${sidebarWidth}px;">
+      <div class="mv-drawer-backdrop ${mobileSidebarOpen ? 'is-open' : ''}" id="mv-drawer-backdrop"></div>
+      <aside class="mv-sidebar ${mobileSidebarOpen ? 'is-open' : ''} ${!showSidebar ? 'is-collapsed' : ''}" id="mv-sidebar" style="width:${sidebarWidth}px;">
         <div class="mv-sidebar-head">
-          <strong style="font-size:12px;">Files</strong>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <label style="font-size:11px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--fg-2);">
-              <input type="checkbox" id="mv-show-tools" ${includeTools ? 'checked' : ''} />_tools
-            </label>
-            <button class="mv-btn sm" id="mv-root-new" title="New File in Root">${ICONS.filePlus}</button>
-            <button class="mv-icon-btn mv-mobile-only" id="mv-close-sidebar" aria-label="Close files">✕</button>
+          <strong style="font-size:12.5px;letter-spacing:-0.01em;">Files</strong>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button class="mv-btn sm" id="mv-root-new" title="New Note">${ICONS.filePlus}</button>
+            <button class="mv-icon-btn mv-mobile-only" id="mv-close-sidebar" aria-label="Close files">${ICONS.close}</button>
           </div>
         </div>
         <div class="mv-tree-scroll" id="mv-tree-scroll"></div>
       </aside>
-      <div class="mv-resizer" id="mv-resizer-left"></div>
+      ${showSidebar ? '<div class="mv-resizer" id="mv-resizer-left"></div>' : ''}
 
       <section class="mv-editor-col">
         ${
           !activeDoc
-            ? '<div class="mv-empty">Select a Markdown file from the left tree to edit, or switch tabs above.</div>'
+            ? '<div class="mv-empty">Select a note from the sidebar or press <code>⌘K</code> to jump anywhere.</div>'
             : `
           <div class="mv-editor-toolbar">
+            <button class="mv-icon-btn" id="mv-toggle-sidebar" title="Toggle Sidebar">${ICONS.sidebar}</button>
             <span class="mv-breadcrumb" title="${esc(activeDoc.relPath)}">${formatBreadcrumb(activeDoc.relPath)}</span>
-            ${isL0 ? '<span class="mv-pill l0">L0</span>' : ''}
-            ${activeDoc.dirty ? '<span class="mv-pill draft">Unsaved</span>' : '<span class="mv-pill ok">Synced</span>'}
-            <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${isL0 ? `<span class="mv-pill l0">L0 ${infoTipHtml('tip-vault-l0', 'Startup Note (L0)', 'This note is automatically injected into AI assistant context at session start. Configure in Settings -> Startup Notes.')}</span>` : ''}
+            <span class="mv-pill ${activeDoc.dirty ? 'draft' : 'ok'}" id="mv-dirty-pill">${activeDoc.dirty ? 'Unsaved' : 'Saved'}</span>
+            <div style="margin-left:auto;display:flex;gap:6px;align-items:center;position:relative;">
               <div class="mv-tabs">
-                <button class="mv-tab ${viewMode === 'source' ? 'active' : ''}" data-mode="source">Source</button>
+                <button class="mv-tab ${viewMode === 'preview' ? 'active' : ''}" data-mode="preview">Read</button>
                 <button class="mv-tab mv-mode-split ${viewMode === 'split' ? 'active' : ''}" data-mode="split">Split</button>
-                <button class="mv-tab ${viewMode === 'preview' ? 'active' : ''}" data-mode="preview">Preview</button>
+                <button class="mv-tab ${viewMode === 'source' ? 'active' : ''}" data-mode="source">Edit</button>
               </div>
-              <button class="mv-btn sm" id="mv-toggle-outline">${isTablet() ? 'Outline' : showOutline ? 'Hide Outline' : 'Show Outline'}</button>
-              ${activeDoc.dirty ? '<button class="mv-btn sm" id="mv-discard-draft">Discard Draft</button>' : ''}
-              <button class="mv-btn sm primary" id="mv-save-btn" ${readOnly ? 'disabled' : ''}>Save (Cmd+S)</button>
+              <button class="mv-btn sm primary" id="mv-save-btn" title="Save (⌘S)" ${readOnly ? 'disabled' : ''}>Save</button>
+              <button class="mv-icon-btn" id="mv-more-btn" title="More actions" aria-expanded="false">${ICONS.more}</button>
+              <div class="mv-popover-menu" id="mv-more-menu" style="display:none;">
+                ${
+                  activeDoc.defaultReadOnly
+                    ? `<button class="mv-popover-item" id="mv-unlock-btn">${activeDoc.unlocked ? `${ICONS.lock} Lock Note` : `${ICONS.unlock} Unlock Editing`}</button>`
+                    : ''
+                }
+                ${activeDoc.dirty ? `<button class="mv-popover-item" id="mv-discard-draft">${ICONS.trash} Discard Draft</button>` : ''}
+                <button class="mv-popover-item" id="mv-open-in-graph">${ICONS.tree} View in Graph</button>
+              </div>
             </div>
           </div>
 
@@ -646,7 +633,7 @@ function renderVaultArea() {
               <span>${esc(activeDoc.notice)}</span>
               ${
                 activeDoc.defaultReadOnly
-                  ? `<button class="mv-btn sm" id="mv-unlock-btn">${activeDoc.unlocked ? `${ICONS.lock} Lock Read-Only` : `${ICONS.unlock} Unlock Edit`}</button>`
+                  ? `<button class="mv-btn sm" id="mv-unlock-banner-btn">${activeDoc.unlocked ? `${ICONS.lock} Lock` : `${ICONS.unlock} Unlock`}</button>`
                   : ''
               }
             </div>
@@ -658,8 +645,8 @@ function renderVaultArea() {
             activeDoc.draftNotice
               ? `
             <div class="mv-banner info">
-              <span>Restored unsaved draft (${esc(activeDoc.draftNotice.updatedAt)}), not yet saved to Vault.</span>
-              <button class="mv-btn sm" id="mv-draft-drop">Restore Disk</button>
+              <span>Unsaved edits restored (${esc(activeDoc.draftNotice.updatedAt)}).</span>
+              <button class="mv-btn sm" id="mv-draft-drop">Discard &amp; Reload</button>
             </div>
           `
               : ''
@@ -669,11 +656,11 @@ function renderVaultArea() {
             activeDoc.conflict
               ? `
             <div class="mv-banner danger">
-              <span>Save conflict: file on disk changed externally (SHA mismatch).</span>
+              <span>This note was updated elsewhere.</span>
               <div style="display:flex;gap:6px;">
-                <button class="mv-btn sm" id="mv-cf-diff">Diff</button>
-                <button class="mv-btn sm" id="mv-cf-reload">Reload Disk</button>
-                <button class="mv-btn sm danger" id="mv-cf-force">Force Overwrite</button>
+                <button class="mv-btn sm" id="mv-cf-diff">Compare</button>
+                <button class="mv-btn sm" id="mv-cf-reload">Reload</button>
+                <button class="mv-btn sm danger" id="mv-cf-force">Overwrite</button>
               </div>
             </div>
           `
@@ -688,58 +675,48 @@ function renderVaultArea() {
           </div>
 
           <div class="mv-statusbar">
-            <span>Zone: ${esc(activeDoc.zone)} · SHA ${esc(activeDoc.sha256.slice(0, 10))}</span>
-            <span id="mv-doc-stats"></span>
+            <span id="mv-status-text">${readOnly ? 'Read-only note' : activeDoc.dirty ? 'Unsaved changes' : 'Saved'}</span>
+            <span id="mv-doc-stats" class="mv-num"></span>
           </div>
         `
         }
       </section>
-
-      ${
-        renderOutline
-          ? `
-        <div class="mv-resizer" id="mv-resizer-right"></div>
-        <aside class="mv-outline ${mobileOutlineOpen ? 'is-open' : ''}" id="mv-outline" style="width:${outlineWidth}px;">
-          <div class="mv-sidebar-head">
-            <strong style="font-size:12px;">Outline</strong>
-            <button class="mv-icon-btn mv-tablet-only" id="mv-close-outline" aria-label="Close outline">✕</button>
-          </div>
-          <div class="mv-outline-list" id="mv-outline-list"></div>
-        </aside>
-      `
-          : ''
-      }
     </div>
   `;
 
-  attachResizer(vaultContainer.querySelector('#mv-resizer-left'), vaultContainer.querySelector('#mv-sidebar'), 'left');
-  attachResizer(vaultContainer.querySelector('#mv-resizer-right'), vaultContainer.querySelector('#mv-outline'), 'right');
+  attachResizer(vaultContainer.querySelector('#mv-resizer-left'), vaultContainer.querySelector('#mv-sidebar'));
   renderTreeOnly();
 
   vaultContainer.querySelector('#mv-drawer-backdrop')?.addEventListener('click', closeMobileDrawers);
   vaultContainer.querySelector('#mv-close-sidebar')?.addEventListener('click', closeMobileDrawers);
-  vaultContainer.querySelector('#mv-close-outline')?.addEventListener('click', closeMobileDrawers);
-
-  vaultContainer.querySelector('#mv-show-tools')?.addEventListener('change', (e) => {
-    includeTools = (e.target as HTMLInputElement).checked;
-    void loadTree();
-  });
-  vaultContainer.querySelector('#mv-root-new')?.addEventListener('click', () => {
-    openSimpleModal({
-      title: 'New Markdown File in Root',
-      bodyHtml: `<input class="mv-input" id="rn-root-f" placeholder="filename.md" style="width:100%;" />`,
-      confirmText: 'Create',
-      onConfirm: async (m) => {
-        const name = (m.querySelector('#rn-root-f') as HTMLInputElement).value.trim();
-        if (!name) return;
-        const res = await callServerTool('ui_create_entry', { parentRelDir: '', name, kind: 'file' });
-        await loadTree();
-        await openFile(String(res.relPath));
-      },
-    });
-  });
+  vaultContainer.querySelector('#mv-root-new')?.addEventListener('click', openNewNoteModal);
 
   if (!activeDoc) return;
+
+  vaultContainer.querySelector('#mv-toggle-sidebar')?.addEventListener('click', () => {
+    if (isMobile()) {
+      mobileSidebarOpen = !mobileSidebarOpen;
+      syncMobileDrawers();
+    } else {
+      showSidebar = !showSidebar;
+      renderVaultArea();
+    }
+  });
+
+  const moreBtn = vaultContainer.querySelector('#mv-more-btn') as HTMLElement | null;
+  const moreMenu = vaultContainer.querySelector('#mv-more-menu') as HTMLElement | null;
+  const closeMoreMenu = () => {
+    if (moreMenu) moreMenu.style.display = 'none';
+    moreBtn?.setAttribute('aria-expanded', 'false');
+  };
+  moreBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!moreMenu) return;
+    const next = moreMenu.style.display === 'none';
+    moreMenu.style.display = next ? 'flex' : 'none';
+    moreBtn.setAttribute('aria-expanded', String(next));
+  });
+  moreMenu?.addEventListener('click', () => closeMoreMenu());
 
   vaultContainer.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -747,24 +724,23 @@ function renderVaultArea() {
       renderVaultArea();
     });
   });
-  vaultContainer.querySelector('#mv-toggle-outline')?.addEventListener('click', () => {
-    if (isTablet()) {
-      mobileOutlineOpen = !mobileOutlineOpen;
-      mobileSidebarOpen = false;
-      syncMobileDrawers();
-    } else {
-      showOutline = !showOutline;
-      renderVaultArea();
-    }
-  });
   vaultContainer.querySelector('#mv-save-btn')?.addEventListener('click', () => void saveCurrentFile(false));
   vaultContainer.querySelector('#mv-discard-draft')?.addEventListener('click', () => void discardDraftForActive());
   vaultContainer.querySelector('#mv-draft-drop')?.addEventListener('click', () => void discardDraftForActive());
-  vaultContainer.querySelector('#mv-unlock-btn')?.addEventListener('click', () => {
+  vaultContainer.querySelector('#mv-open-in-graph')?.addEventListener('click', () => {
+    const rel = activeDoc?.relPath || '';
+    switchTab('graph');
+    if (rel) memoryTreeCtrl.focusPath(rel);
+  });
+
+  const toggleUnlock = () => {
     if (!activeDoc) return;
     activeDoc.unlocked = !activeDoc.unlocked;
     renderVaultArea();
-  });
+  };
+  vaultContainer.querySelector('#mv-unlock-btn')?.addEventListener('click', toggleUnlock);
+  vaultContainer.querySelector('#mv-unlock-banner-btn')?.addEventListener('click', toggleUnlock);
+
   vaultContainer.querySelector('#mv-cf-diff')?.addEventListener('click', () => {
     if (activeDoc?.conflict) openDiffModal(activeDoc.conflict.diskContent, activeDoc.content);
   });
@@ -779,6 +755,15 @@ function renderVaultArea() {
       if (!activeDoc) return;
       activeDoc.content = nextText;
       activeDoc.dirty = nextText !== activeDoc.diskContent;
+      const dirtyPill = vaultContainer.querySelector('#mv-dirty-pill') as HTMLElement | null;
+      if (dirtyPill) {
+        dirtyPill.className = `mv-pill ${activeDoc.dirty ? 'draft' : 'ok'}`;
+        dirtyPill.textContent = activeDoc.dirty ? 'Unsaved' : 'Saved';
+      }
+      const statusText = vaultContainer.querySelector('#mv-status-text') as HTMLElement | null;
+      if (statusText && !(activeDoc.defaultReadOnly && !activeDoc.unlocked)) {
+        statusText.textContent = activeDoc.dirty ? 'Unsaved changes' : 'Saved';
+      }
       scheduleDraftSave();
       if (previewTimer !== null) window.clearTimeout(previewTimer);
       previewTimer = window.setTimeout(refreshLiveMetadataAndPreview, 120);
@@ -799,23 +784,59 @@ function updateInboxBadge(count: number) {
   }
 }
 
-function switchTab(next: 'vault' | 'inbox' | 'timeline' | 'hooks') {
+function updateGraphBadge(summary: { added: number; modified: number; deleted: number; proposals: number }) {
+  const badge = document.querySelector('#mv-graph-badge') as HTMLElement | null;
+  if (!badge) return;
+  const total = summary.added + summary.modified + summary.deleted;
+  badge.textContent = String(total);
+  badge.style.display = total > 0 ? 'inline-block' : 'none';
+}
+
+function switchTab(next: 'vault' | 'graph' | 'review' | 'settings') {
   activeTab = next;
   closeMobileDrawers();
   rootEl.querySelectorAll('[data-main-tab]').forEach((btn) => {
     btn.classList.toggle('active', btn.getAttribute('data-main-tab') === next);
   });
   vaultContainer.style.display = next === 'vault' ? 'flex' : 'none';
-  inboxContainer.style.display = next === 'inbox' ? 'flex' : 'none';
-  timelineContainer.style.display = next === 'timeline' ? 'flex' : 'none';
-  hooksContainer.style.display = next === 'hooks' ? 'flex' : 'none';
+  graphContainer.style.display = next === 'graph' ? 'flex' : 'none';
+  reviewContainer.style.display = next === 'review' ? 'flex' : 'none';
+  settingsContainer.style.display = next === 'settings' ? 'flex' : 'none';
 
-  if (next === 'inbox') inboxCtrl.refresh();
-  if (next === 'timeline') timelineCtrl.refresh();
-  if (next === 'hooks') hooksCtrl.refresh();
+  memoryTreeCtrl.setActive(next === 'graph');
+  if (next === 'review') reviewCtrl.refresh();
+  if (next === 'settings') hooksCtrl.refresh();
+}
+
+function openOnboardingModal(canCancel: boolean, cfg: { defaultSuggestedPath?: string; vaultPath?: string } = {}) {
+  onboardingOverlay.style.display = 'block';
+  createOnboardingController(onboardingOverlay, {
+    callTool: callServerTool,
+    defaultSuggestedPath: cfg.defaultSuggestedPath || '~/Documents/Memory Vault',
+    currentVaultPath: cfg.vaultPath || '',
+    canCancel,
+    onCancel: () => {
+      onboardingOverlay.style.display = 'none';
+      onboardingOverlay.innerHTML = '';
+    },
+    onComplete: async () => {
+      onboardingOverlay.style.display = 'none';
+      onboardingOverlay.innerHTML = '';
+      activeDoc = null;
+      await loadTree();
+      renderVaultArea();
+      const initial = findInitialFile(treeData);
+      if (initial) void openFile(initial);
+      void reviewCtrl.refresh();
+      void memoryTreeCtrl.refresh(true);
+      switchTab('vault');
+    },
+    toast: showToast,
+  });
 }
 
 function mountShell() {
+  initInfoTooltips();
   rootEl = document.getElementById('app')!;
   rootEl.innerHTML = `
     <div class="mv-shell">
@@ -823,57 +844,100 @@ function mountShell() {
         <button class="mv-btn sm mv-mobile-only" id="mv-mobile-drawer-btn" aria-label="Toggle files" aria-expanded="false" aria-controls="mv-sidebar">☰</button>
         <div class="mv-brand">
           ${ICONS.vault}
-          <span>Memory Vault</span>
+          <span class="mv-brand-name">Memory Vault</span>
+          <span class="mv-sync-dot" id="mv-sync-dot" title="Live sync active"></span>
           <span class="mv-pill draft" id="mv-draft-badge" style="display:none;">Drafts 0</span>
         </div>
         <div class="mv-tabs">
-          <button class="mv-tab active" data-main-tab="vault">Vault</button>
-          <button class="mv-tab" data-main-tab="inbox">Inbox <span class="mv-pill draft" id="mv-inbox-badge" style="display:none;margin-left:3px;">0</span></button>
-          <button class="mv-tab" data-main-tab="timeline">Timeline</button>
-          <button class="mv-tab" data-main-tab="hooks">Hooks</button>
+          <button class="mv-tab active" data-main-tab="vault">${ICONS.fileText} <span>Vault</span></button>
+          <button class="mv-tab" data-main-tab="graph">${ICONS.tree} <span>Graph</span> <span class="mv-pill ok mv-num" id="mv-graph-badge" style="display:none;">0</span></button>
+          <button class="mv-tab" data-main-tab="review">${ICONS.inbox} <span>Review</span> <span class="mv-pill draft mv-num" id="mv-inbox-badge" style="display:none;">0</span></button>
+          <button class="mv-tab" data-main-tab="settings">${ICONS.settings} <span>Settings</span></button>
         </div>
         <div class="mv-top-search">
-          <button class="mv-btn sm" id="mv-manual-refresh" title="Refresh">${ICONS.refresh}</button>
-          <input class="mv-input" id="mv-quick-search" placeholder="Search vault (Cmd+K)..." style="width:220px;" />
+          <button class="mv-cmd-btn" id="mv-cmd-k-btn" title="Search & Commands (⌘K)">
+            ${ICONS.search}
+            <span class="mv-cmd-label">Search</span>
+            <kbd class="mv-kbd">⌘K</kbd>
+          </button>
+          <button class="mv-icon-btn" id="mv-manual-refresh" title="Refresh">${ICONS.refresh}</button>
         </div>
       </header>
       <main class="mv-main">
         <div id="view-vault" style="width:100%;height:100%;display:flex;"></div>
-        <div id="view-inbox" style="width:100%;height:100%;display:none;"></div>
-        <div id="view-timeline" style="width:100%;height:100%;display:none;"></div>
-        <div id="view-hooks" style="width:100%;height:100%;display:none;"></div>
+        <div id="view-graph" style="width:100%;height:100%;display:none;"></div>
+        <div id="view-review" style="width:100%;height:100%;display:none;"></div>
+        <div id="view-settings" style="width:100%;height:100%;display:none;"></div>
+        <div id="view-onboarding" style="display:none;"></div>
       </main>
     </div>
   `;
 
   vaultContainer = document.getElementById('view-vault')!;
-  inboxContainer = document.getElementById('view-inbox')!;
-  timelineContainer = document.getElementById('view-timeline')!;
-  hooksContainer = document.getElementById('view-hooks')!;
+  graphContainer = document.getElementById('view-graph')!;
+  reviewContainer = document.getElementById('view-review')!;
+  settingsContainer = document.getElementById('view-settings')!;
+  onboardingOverlay = document.getElementById('view-onboarding')!;
 
-  inboxCtrl = createInboxPanelController(inboxContainer, {
+  memoryTreeCtrl = createMemoryTreeController(graphContainer, {
     callTool: callServerTool,
-    openFile: (relPath, line) => void openFile(relPath, line || 0),
-    openSearchQuery: (q) => {
-      switchTab('timeline');
-      timelineCtrl.setQuery(q);
+    openFile: (relPath, line) => {
+      switchTab('vault');
+      void openFile(relPath, line || 0);
+    },
+    openInbox: () => switchTab('review'),
+    onMutationBadge: updateGraphBadge,
+    toast: showToast,
+  });
+
+  reviewCtrl = createReviewPanelController(reviewContainer, {
+    callTool: callServerTool,
+    openFile: (relPath, line) => {
+      switchTab('vault');
+      void openFile(relPath, line || 0);
     },
     onVaultMutated: () => void loadTree(),
     onBadgeChange: updateInboxBadge,
     toast: showToast,
   });
 
-  timelineCtrl = createTimelineController(timelineContainer, {
+  hooksCtrl = createHooksPanelController(settingsContainer, {
     callTool: callServerTool,
-    openFileAtLine: (relPath, line) => void openFile(relPath, line),
+    onConfigSaved: () => void loadTree(),
+    openFile: (relPath) => {
+      switchTab('vault');
+      void openFile(relPath);
+    },
+    openOnboarding: () => {
+      void callServerTool('ui_get_vault_config', {}).then((cfg) => openOnboardingModal(true, cfg as { defaultSuggestedPath?: string; vaultPath?: string }));
+    },
+    getIncludeTools: () => includeTools,
+    setIncludeTools: (next) => {
+      includeTools = next;
+      void loadTree();
+    },
     toast: showToast,
   });
 
-  hooksCtrl = createHooksPanelController(hooksContainer, {
+  commandPalette = createCommandPalette({
     callTool: callServerTool,
-    onConfigSaved: () => void loadTree(),
-    openFile: (relPath) => void openFile(relPath),
-    toast: showToast,
+    onOpenFile: (relPath, line) => {
+      switchTab('vault');
+      void openFile(relPath, line || 0);
+    },
+    onSwitchTab: switchTab,
+    onNewNote: () => {
+      switchTab('vault');
+      openNewNoteModal();
+    },
+    onNewJournal: () => {
+      switchTab('review');
+      reviewCtrl.openJournal();
+      reviewCtrl.openNewJournalModal();
+    },
+    onOpenOnboarding: () => {
+      void callServerTool('ui_get_vault_config', {}).then((cfg) => openOnboardingModal(true, cfg as { defaultSuggestedPath?: string; vaultPath?: string }));
+    },
   });
 
   rootEl.querySelectorAll('[data-main-tab]').forEach((btn) => {
@@ -882,14 +946,7 @@ function mountShell() {
     });
   });
 
-  const qSearch = document.getElementById('mv-quick-search') as HTMLInputElement;
-  qSearch.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      switchTab('timeline');
-      timelineCtrl.setQuery(qSearch.value);
-    }
-  });
-
+  document.getElementById('mv-cmd-k-btn')?.addEventListener('click', () => commandPalette.open());
   document.getElementById('mv-manual-refresh')?.addEventListener('click', () => {
     void pollSyncState(true);
   });
@@ -898,7 +955,6 @@ function mountShell() {
     const nextOpen = !mobileSidebarOpen || activeTab !== 'vault';
     if (activeTab !== 'vault') switchTab('vault');
     mobileSidebarOpen = nextOpen;
-    mobileOutlineOpen = false;
     syncMobileDrawers();
   });
 
@@ -914,21 +970,35 @@ function mountShell() {
         }
       } else {
         mobileSidebarOpen = false;
-        mobileOutlineOpen = false;
         syncMobileDrawers();
       }
     }
   });
 
+  document.addEventListener('click', (e) => {
+    const moreMenu = document.getElementById('mv-more-menu');
+    const moreBtn = document.getElementById('mv-more-btn');
+    if (moreMenu && moreMenu.style.display !== 'none' && !moreMenu.contains(e.target as Node) && e.target !== moreBtn) {
+      moreMenu.style.display = 'none';
+      moreBtn?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (mobileSidebarOpen || mobileOutlineOpen)) {
-      closeMobileDrawers();
-      return;
+    if (e.key === 'Escape') {
+      const moreMenu = document.getElementById('mv-more-menu');
+      if (moreMenu && moreMenu.style.display !== 'none') {
+        moreMenu.style.display = 'none';
+        document.getElementById('mv-more-btn')?.setAttribute('aria-expanded', 'false');
+      }
+      if (mobileSidebarOpen) {
+        closeMobileDrawers();
+        return;
+      }
     }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      qSearch.focus();
-      qSearch.select();
+      commandPalette.open();
     }
   });
 }
@@ -947,12 +1017,11 @@ app.ontoolresult = (result) => {
   if (sc.pendingProposalsCount !== undefined || sc.readyCandidatesCount !== undefined) {
     updateInboxBadge(Number(sc.pendingProposalsCount || 0) + Number(sc.readyCandidatesCount || 0));
   }
-  if (sc.initialTab === 'timeline' || sc.initialTab === 'hooks' || sc.initialTab === 'vault' || sc.initialTab === 'inbox') {
+  if (sc.initialTab === 'vault' || sc.initialTab === 'graph' || sc.initialTab === 'review' || sc.initialTab === 'settings') {
     switchTab(sc.initialTab);
   }
   if (sc.initialQuery) {
-    switchTab('timeline');
-    timelineCtrl.setQuery(sc.initialQuery);
+    commandPalette.open(sc.initialQuery);
   }
   if (sc.initialFile) {
     void openFile(sc.initialFile);
@@ -977,7 +1046,7 @@ async function reloadActiveDocInPlace(showNoticeToast = true) {
     activeDoc.draftNotice = null;
     activeDoc.conflict = null;
     renderVaultArea();
-    if (showNoticeToast) showToast(`文件已外部更新，已自动刷新：${activeDoc.relPath}`);
+    if (showNoticeToast) showToast(`Note updated from disk: ${activeDoc.relPath}`);
   } catch {
     // ignore transient read error
   }
@@ -987,6 +1056,8 @@ async function pollSyncState(manual = false) {
   if (syncInFlight) return;
   if (!manual && document.visibilityState !== 'visible') return;
   syncInFlight = true;
+  const syncDot = document.getElementById('mv-sync-dot');
+  syncDot?.classList.add('syncing');
   try {
     const res = await callServerTool('ui_get_sync_state', {
       activeFileRelPath: activeDoc?.relPath || '',
@@ -1010,10 +1081,11 @@ async function pollSyncState(manual = false) {
     }
 
     if (vaultChanged) {
-      if (activeTab === 'timeline') timelineCtrl.refresh();
+      if (activeTab === 'review') reviewCtrl.refresh();
+      if (activeTab === 'graph') void memoryTreeCtrl.refresh(true);
       if (activeDoc) {
         if (!res.activeFileExists) {
-          activeDoc.notice = '当前文件已被外部移动或删除。';
+          activeDoc.notice = 'This note was moved or deleted elsewhere.';
           renderVaultArea();
         } else if (res.activeFileSha256 && res.activeFileSha256 !== activeDoc.sha256) {
           if (!activeDoc.dirty) {
@@ -1024,7 +1096,7 @@ async function pollSyncState(manual = false) {
               activeDoc.conflict = {
                 diskContent: String(latest.content || ''),
                 diskSha256: String(latest.sha256 || ''),
-                message: '文件已被外部修改',
+                message: 'Note was modified elsewhere',
               };
               renderVaultArea();
             } catch {
@@ -1035,24 +1107,26 @@ async function pollSyncState(manual = false) {
       }
     }
 
-    if (hooksChanged && activeTab === 'hooks') {
+    if (hooksChanged && activeTab === 'settings') {
       if (!hooksCtrl.isDirty() || manual) {
         hooksCtrl.refresh();
       } else {
-        showToast('Hooks 配置已外部变更（当前有未保存修改，点击 ↻ 刷新）');
+        showToast('Settings updated elsewhere (you have unsaved edits — click ↻ to refresh)');
       }
     }
 
     if (inboxChanged) {
-      inboxCtrl.refresh();
+      reviewCtrl.refresh();
+      if (activeTab === 'graph' && !vaultChanged) void memoryTreeCtrl.refresh(true);
     }
 
     if (manual) {
-      showToast('已同步最新主库与配置');
+      showToast('Synced latest notes and settings');
     }
   } catch {
     // ignore transient poll error
   } finally {
+    syncDot?.classList.remove('syncing');
     syncInFlight = false;
   }
 }
@@ -1076,12 +1150,19 @@ async function bootstrap() {
   await app.connect();
   applyThemeContext(app.getHostContext());
 
-  await loadTree();
-  renderVaultArea();
-  const initial = findInitialFile(treeData);
-  if (initial) void openFile(initial);
-  void inboxCtrl.refresh();
-  void pollSyncState(false);
+  const vCfg = await callServerTool('ui_get_vault_config', {});
+  if (vCfg.needsOnboarding) {
+    renderVaultArea();
+    openOnboardingModal(false, vCfg as { defaultSuggestedPath?: string; vaultPath?: string });
+  } else {
+    await loadTree();
+    renderVaultArea();
+    const initial = findInitialFile(treeData);
+    if (initial) void openFile(initial);
+    void reviewCtrl.refresh();
+    void memoryTreeCtrl.refresh(true);
+    void pollSyncState(false);
+  }
 
   window.setInterval(() => void pollSyncState(false), 2000);
   window.addEventListener('focus', () => void pollSyncState(false));

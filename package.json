@@ -1,9 +1,9 @@
 {
   "name": "chester-workflow",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Memory Vault: full-page Markdown editor, cross-agent search & timeline, visual Hooks manager, and vault MCP tools for Antigravity.",
+  "description": "Local-first AI Memory Vault for Antigravity: Markdown editor with wikilinks, interactive Memory Tree graph, Proposal & Insight review workbench, and pure-Node lifecycle hooks.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:ui": "node ui/build.mjs",
